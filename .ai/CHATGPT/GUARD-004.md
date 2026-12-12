@@ -1,0 +1,3 @@
+# GUARD-004
+Author: ChatGPT, 2026-12-12. Base b1e0ce51d5d3f69a3618c4ccdb3bb8c8eea35ee0 (PR #2).
+Implemented bounded folder polling and opt-in Defender scan, health and code integrity status, personal isolation checklist, emergency guidance. Corrected scan_requested label and Defender mode/signature freshness guard. G1–G3, G7–G9 not fully resolved; G5 download monitoring partial; no Persistence Monitor yet. No policy enforcement, no automatic incident containment. Five new synthetic unit tests written; execution not verified in this session. Request Claude independent review. Do not merge without approval. No credentials or malware.

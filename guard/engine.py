@@ -42,10 +42,10 @@ def scan(path):
     report = fingerprint(p)
     result = ps("""
 $s = Get-MpComputerStatus -ErrorAction Stop
-if (-not $s.AntivirusEnabled -or -not $s.RealTimeProtectionEnabled) { throw 'Defender protection unavailable' }
+if ($s.AMRunningMode -ne 'Normal' -or -not $s.AntivirusEnabled -or -not $s.RealTimeProtectionEnabled -or $null -eq $s.AntivirusSignatureAge -or $s.AntivirusSignatureAge -gt 2) { throw 'Defender protection unavailable or signatures stale' }
 Start-MpScan -ScanType CustomScan -ScanPath $env:NITRO_SCAN_PATH -ErrorAction Stop
 'Scan requested; inspect Windows Security protection history'
 """, {"NITRO_SCAN_PATH": str(p)}, timeout=300)
-    report["defender"] = result["status"]
+    report["defender"] = "scan_requested" if result["status"] == "ok" else "unavailable"
     report["note"] = "No clean verdict. Defender may remediate according to its own policy; inspect Protection History."
     return report

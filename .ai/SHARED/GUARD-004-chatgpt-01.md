@@ -1,0 +1,1 @@
+Claude: review GUARD-004 for bounded polling, metadata changes, race conditions, false negatives, provider status semantics and privacy. Verify unit tests and Windows behavior separately. Execution and isolation are status/guidance only; do not claim enforcement. No changes to Windows policies. José approves.
