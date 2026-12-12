@@ -81,6 +81,9 @@ def main():
     p = sub.add_parser("integrity-check", help="Compare with trusted baseline")
     p.add_argument("manifest")
     args = parser.parse_args()
+    if args.json and hasattr(sys.stdout, "reconfigure"):
+        # JSON is UTF-8 by definition; a Windows pipe would otherwise get cp1252 (seen in VM-TEST-01)
+        sys.stdout.reconfigure(encoding="utf-8")
     try:
         if args.command in {"execution","personal","emergency","integrity-baseline","integrity-check"}:
             from nitroguard.shields.prevention import execution, personal, emergency
