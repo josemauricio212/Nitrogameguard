@@ -40,25 +40,66 @@ def fingerprint(path):
 
 SCAN_PS = r"""
 $s = Get-MpComputerStatus -ErrorAction Stop
-$start = (Get-Date)
 if ($s.AMRunningMode -ne 'Normal' -or -not $s.AntivirusEnabled -or -not $s.RealTimeProtectionEnabled) { throw 'Defender unavailable' }
+# Window starts when the file was last written (a real-time detection at download time counts),
+# but never more than one hour back.
+$f = Get-Item -LiteralPath $env:NITRO_SCAN_PATH -ErrorAction Stop
+$start = $f.LastWriteTime.AddSeconds(-5)
+if ($start -lt (Get-Date).AddHours(-1)) { $start = (Get-Date).AddHours(-1) }
 Start-MpScan -ScanType CustomScan -ScanPath $env:NITRO_SCAN_PATH -ErrorAction Stop
-$p = $env:NITRO_SCAN_PATH.ToLowerInvariant()
-$hits = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object {
-  $_.InitialDetectionTime -ge $start -and (@($_.Resources) | Where-Object { $_ -and ($_.ToString().ToLowerInvariant() -eq $p -or $_.ToString().ToLowerInvariant() -eq ('file:_' + $p)) })
-})
+$recent = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { $_.InitialDetectionTime -ge $start } | Select-Object -First 200)
 [ordered]@{
   AMRunningMode = [string]$s.AMRunningMode
   AntivirusEnabled = [bool]$s.AntivirusEnabled
   RealTimeProtectionEnabled = [bool]$s.RealTimeProtectionEnabled
   AntivirusSignatureAge = [int]$s.AntivirusSignatureAge
-  Detections = $hits.Count
-  ThreatIds = @($hits | ForEach-Object { [long]$_.ThreatID })
-} | ConvertTo-Json -Compress
+  Recent = @($recent | ForEach-Object { @{ ThreatID = [long]$_.ThreatID; Resources = @($_.Resources | ForEach-Object { [string]$_ }) } })
+} | ConvertTo-Json -Compress -Depth 5
 """
 
+RESOURCE_PREFIXES = ("file:_", "containerfile:_")
 
-def interpret_scan(result):
+
+def resource_matches(resource, path):
+    """True if a Defender resource string refers to path or to something inside it.
+
+    Covers the plain path, 'file:_<path>', 'containerfile:_<path>' and archive
+    members written as '<path>->inner.exe' (K2 in the Claude audit).
+    """
+    if not isinstance(resource, str) or not path:
+        return False
+    r = resource.strip().lower()
+    for prefix in RESOURCE_PREFIXES:
+        if r.startswith(prefix):
+            r = r[len(prefix):]
+            break
+    p = str(path).strip().lower()
+    if r.startswith("\\\\?\\"):
+        r = r[4:]
+    if p.startswith("\\\\?\\"):
+        p = p[4:]
+    return r == p or r.startswith(p + "->")
+
+
+def count_matches(data, path):
+    recent = data.get("Recent")
+    if recent is None:
+        return None
+    if isinstance(recent, dict):  # ConvertTo-Json unwraps single-item arrays
+        recent = [recent]
+    if not isinstance(recent, list):
+        return None
+    n = 0
+    for item in recent:
+        res = item.get("Resources") if isinstance(item, dict) else None
+        if isinstance(res, str):
+            res = [res]
+        if isinstance(res, list) and any(resource_matches(x, path) for x in res):
+            n += 1
+    return n
+
+
+def interpret_scan(result, path=None):
     """Map the PowerShell result to (defender, verdict, detail). Never returns 'safe'."""
     from .health import defender_usable
     if result.get("status") != "ok":
@@ -69,18 +110,25 @@ def interpret_scan(result):
         return "unavailable", "inconclusive", "Resposta inválida do Defender."
     if not isinstance(data, dict):
         return "unavailable", "inconclusive", "Resposta inválida do Defender."
-    if type(data.get("Detections")) is int and data["Detections"] > 0:
-        return "detection_reported", "threat_detected", "O Defender registrou uma detecção associada ao caminho. Veja o Histórico de proteção."
+    detections = data.get("Detections")
+    if type(detections) is not int:
+        detections = count_matches(data, path) if path is not None else None
+    if type(detections) is int and detections > 0:
+        return "detection_reported", "threat_detected", "O Defender registrou uma detecção associada ao arquivo (ou a algo dentro dele). Veja o Histórico de proteção."
     if not defender_usable(data):
         return "scan_requested", "inconclusive", "Defender não está ativo em tempo real ou desatualizado; resultado não confiável."
-    return "scan_requested", "inconclusive", "Sem detecção correlacionada; conclusão da análise específica não comprovada. Veja o Histórico de proteção."
+    if type(detections) is not int:
+        return "scan_requested", "inconclusive", "Resposta do Defender sem dados de detecção; resultado não confiável."
+    # K1: Defender usable, no correlated detection. Still not proof the scan finished: say so,
+    # but do not raise a warning for every legitimate download.
+    return "scan_requested", "no_detection_unconfirmed", "Sem detecção do Defender. A conclusão da análise não é comprovada e isso não garante que o arquivo é seguro."
 
 
 def scan(path):
     p = checked_file(path)
     report = fingerprint(p)
     result = ps(SCAN_PS, {"NITRO_SCAN_PATH": str(p)}, timeout=600)
-    report["defender"], report["verdict"], report["note"] = interpret_scan(result)
+    report["defender"], report["verdict"], report["note"] = interpret_scan(result, p)
     # The requested file may have changed or been remediated. Never discard a positive alert.
     try:
         current = fingerprint(p)

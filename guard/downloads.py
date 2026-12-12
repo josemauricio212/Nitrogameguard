@@ -168,9 +168,10 @@ def download_alerts(r, risky):
                          f"Não foi possível concluir a verificação de {name}.",
                          r.get("note") or r.get("reason") or "O Defender pode estar indisponível.",
                          "Confira o Security Health ('guard health') antes de abrir.", name))
-    if r.get("verdict") == "no_detection" and not out:
+    if r.get("verdict") in {"no_detection", "no_detection_unconfirmed"} and not out:
         out.append(Alert(INFO, "download_checked", "Download verificado",
-                         f"Nenhuma detecção em {name}.", "Nenhuma detecção não garante que é seguro.",
+                         f"O Defender não registrou detecção em {name}.",
+                         "Sem detecção não garante que é seguro, e a conclusão da análise não é comprovada.",
                          "Se for instalar, rode 'guard snapshot before' antes.", name))
     return out
 
@@ -207,8 +208,10 @@ class DownloadWatcher:
             self.state = {k: v for k, v in self.state.items() if k in names}
             self.done = {k: v for k, v in self.done.items() if k in names}
         if len(self.state) + len(current) > 2 * self.limit or len(self.done) + len(current) > 2 * self.limit:
+            # K4: re-baseline instead of forgetting everything, so files already present are
+            # not re-analyzed one by one for hours.
             self.state.clear()
-            self.done.clear()
+            self.done = dict(current)
             self.coverage_incomplete = True
         ready = []
         for rel, sig in current.items():

@@ -74,7 +74,9 @@ class ScanVerdictTests(unittest.TestCase):
         self.assertEqual(interpret_scan(self.ok(Detections=1))[1], "threat_detected")
 
     def test_no_detection_only_when_usable(self):
-        self.assertEqual(interpret_scan(self.ok())[1], "inconclusive")
+        # K1: usable Defender + zero correlated detections is reported as an explicitly
+        # unconfirmed "no detection" (INFO), not as a warning on every download.
+        self.assertEqual(interpret_scan(self.ok())[1], "no_detection_unconfirmed")
         self.assertEqual(interpret_scan(self.ok(AMRunningMode="Passive Mode"))[1], "inconclusive")
         self.assertEqual(interpret_scan({"status": "unavailable"}), ("unavailable", "inconclusive",
                          "Defender indisponível ou sem permissão para verificar."))

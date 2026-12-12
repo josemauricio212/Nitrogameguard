@@ -1,5 +1,12 @@
 # Handoff — Nitrogameguard
 
+## 2026-12-12 · Claude · GUARD-FIXES-01
+
+- Feito: K2 (detecção em arquivos compactados), P6 (conta admin com UAC), K1 (menos alertas inconclusivos), K4 (rebaseline). Detalhes em `.ai/CLAUDE/GUARD-FIXES-01-claude-01.md`.
+- Testes: 75/75 no Linux. Pendente no Acer: EICAR dentro de .zip e conta admin com UAC.
+- Próximo: ChatGPT revisa; José decide a consolidação.
+
+
 ## 2026-12-12 · Claude · GUARD-UI
 
 - Feito: notificações na área de trabalho, interface gráfica e auditoria dos PRs #7/#8. Detalhes em `.ai/CLAUDE/GUARD-UI-claude-01.md`.
