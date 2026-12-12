@@ -13,6 +13,7 @@ import stat
 import time
 from pathlib import Path
 from nitroguard.core.alerts import ATTENTION, CRITICAL, HIGH, INFO, Alert
+from nitroguard.shields import antibodies
 from nitroguard.engine.scan import EXECUTABLE, blocked_report, checked_file, fingerprint, scan
 from nitroguard.windows.powershell import ps
 
@@ -143,6 +144,7 @@ def analyze_download(path, use_defender=True, ps_fn=ps, scan_fn=scan):
             report["defender"], report["verdict"], report["note"] = r.get("defender"), r.get("verdict"), r.get("note")
     if not risky and report["verdict"] == "inconclusive":
         report["note"] = "Tipo fora da lista de análise Defender; não implica risco baixo."
+    report["antibodies"] = antibodies.inspect(p)
     report["alerts"] = download_alerts(report, risky)
     return report
 
@@ -175,6 +177,9 @@ def download_alerts(r, risky):
         out.append(Alert(ATTENTION, "unsigned", "Programa sem assinatura",
                          f"{name} não tem assinatura digital.", "Não dá para saber quem criou o programa.",
                          "Antes de instalar, use 'nitroguard snapshot before' para o GameGuard comparar o sistema depois.", name))
+    found = [f for f in r.get("antibodies", [])
+             if not (f["id"] == "double_extension" and "double_extension" in r.get("flags", []))]
+    out.extend(antibodies.to_alerts(found, name))
     if risky and r.get("verdict") == "inconclusive" and not any(a.level == CRITICAL for a in out):
         out.append(Alert(ATTENTION, "download_inconclusive", "Verificação inconclusiva",
                          f"Não foi possível concluir a verificação de {name}.",

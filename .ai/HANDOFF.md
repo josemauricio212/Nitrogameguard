@@ -1,5 +1,12 @@
 # Handoff — Nitrogameguard
 
+## 2026-12-12 · Claude · ANTIBODIES-01
+
+- Feito: anticorpos estáticos (zip, RAR5, lnk, PE, scripts, nomes) no Download Shield, com o catálogo `docs/ANTICORPOS.md`. Relatório em `.ai/CLAUDE/ANTIBODIES-01-claude-01.md`.
+- Testes: 114/114 no Linux.
+- Próximo: ChatGPT revisa os níveis e os falsos positivos; teste com repacks reais no Acer.
+
+
 ## 2026-12-12 · Claude · STRUCT-01
 
 - Feito: `guard/` virou `nitroguard/` em camadas, com `contracts/` e `docs/ARCHITECTURE.md`, sem mudança de comportamento. Detalhes em `.ai/CLAUDE/STRUCT-01-claude-01.md`.
