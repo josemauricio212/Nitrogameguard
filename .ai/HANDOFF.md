@@ -1,5 +1,12 @@
 # Handoff — Nitrogameguard
 
+## 2026-12-12 · Claude · GUARD-UI
+
+- Feito: notificações na área de trabalho, interface gráfica e auditoria dos PRs #7/#8. Detalhes em `.ai/CLAUDE/GUARD-UI-claude-01.md`.
+- Testes: 64/64 no Linux; janela renderizada em tela virtual. Nada testado no Windows real.
+- Próximo: ChatGPT corrige K2 (detecção dentro de .zip) e P6 (conta admin com UAC); José testa `INICIAR.cmd` no Acer.
+
+
 ## 2026-12-12 · Claude · GUARD-MVP (fases 1–3 + alertas)
 
 - Feito: Security Health, Download Shield, Install Diff, armazenamento de alertas e scan com veredito real, sobre a alpha 0.1 do ChatGPT. Detalhes em `.ai/CLAUDE/GUARD-MVP-claude-01.md`.

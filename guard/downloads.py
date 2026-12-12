@@ -258,10 +258,12 @@ def coverage_alert():
                  "Escolha uma pasta só para downloads de jogos, sem atalhos ou links dentro.", "monitor")
 
 
-def watch(folder, interval=5, cycles=None, **kw):
+def watch(folder, interval=5, cycles=None, on_cycle=None, **kw):
     w = DownloadWatcher(folder, **kw)
     n, warned = 0, False
     while cycles is None or n < cycles:
+        if on_cycle is not None:
+            on_cycle()
         results = w.poll()
         if w.coverage_incomplete and not warned:
             warned = True

@@ -12,6 +12,13 @@ Complemento experimental do Microsoft Defender para Windows 11. Python 3.11+; se
 - `python -m guard lab` — dados fictícios, sem iniciar processos ou abrir conexões.
 - `python -m unittest discover -s tests -v` — testes unitários.
 
+### Interface gráfica e notificações
+
+- **Dois cliques em `INICIAR.cmd`** (ou `python -m guard gui`) abre a janela: verificar proteções, vigiar a pasta de downloads, "Antes de instalar" / "Depois de instalar", lista de alertas (marcar como visto, resolvido, falso positivo) e botão de Emergência. Sem dependências além do Python oficial com Tcl/Tk.
+- **Notificações na área de trabalho** (Windows) para `health`, `watch-downloads`, `diff` e na janela: INFO só no histórico; ATENÇÃO limitada a 5 por hora e agrupada; ALTO espera o jogo em tela cheia terminar; CRÍTICO e SEM PROTEÇÃO aparecem na hora e repetem (5 min, depois a cada 30 min) até serem marcados como vistos. A notificação mostra só o título e o que fazer, nunca caminhos completos. Use `--no-notify` para desligar.
+
+![Interface alpha](docs/gui-alpha.png)
+
 ### Fluxo recomendado (MVP, sem administrador)
 
 1. `python -m guard health` — **Security Health**: estado do Defender (modo ativo/passivo, tempo real, proteção contra adulteração, idade das assinaturas), firewall, proteção contra ransomware e Smart App Control. Somente leitura.

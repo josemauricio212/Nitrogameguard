@@ -1,4 +1,5 @@
 import argparse
+import os
 import json
 import sys
 from dataclasses import asdict
@@ -20,10 +21,12 @@ def _jsonable(obj):
     return obj
 
 
-def _emit(alerts, store, as_json, extra=None):
-    """Record every alert before showing it, then print."""
+def _emit(alerts, store, as_json, extra=None, notifier=None):
+    """Record every alert before showing it, then notify and print."""
     for a in alerts:
-        store.record(a)
+        alert_id, is_new = store.record(a)
+        if notifier is not None:
+            notifier.notify(alert_id, a, is_new)
     if as_json:
         print(json.dumps(_jsonable({**(extra or {}), "alerts": alerts}), ensure_ascii=False, indent=2))
         return
@@ -45,6 +48,7 @@ def main():
         pass
     parser = argparse.ArgumentParser(description="Experimental NitroGameGuard; not an antivirus replacement")
     parser.add_argument("--json", action="store_true", help="saída em JSON")
+    parser.add_argument("--no-notify", action="store_true", help="não mostrar notificações na área de trabalho")
     parser.add_argument("--db", help="caminho do banco de alertas (padrão: %%LOCALAPPDATA%%\\NitroGameGuard)")
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("inspect", "scan", "hold"):
@@ -67,6 +71,7 @@ def main():
     p = sub.add_parser("snapshot", help="Install Diff: foto do sistema antes/depois de instalar")
     p.add_argument("name", choices=["before", "after"])
     sub.add_parser("diff", help="Install Diff: compara as fotos before e after")
+    sub.add_parser("gui", help="abre a interface gráfica")
     p = sub.add_parser("alerts", help="lista alertas pendentes")
     p.add_argument("--mark", nargs=2, metavar=("ID", "STATUS"), help="STATUS: seen, resolved ou false_positive")
     for name in ("execution", "personal", "emergency"):
@@ -92,20 +97,31 @@ def main():
             if args.command == "execution" and (r["mode"] == "unknown" or r["coverage"] == "unavailable"):
                 return 2
             return 2 if r.get("status") == "unavailable" else 0
+        def make_notifier(store):
+            if args.no_notify or os.name != "nt":
+                return None
+            from .notifier import Notifier
+            return Notifier(store)
+
+        if args.command == "gui":
+            from .gui import main as gui_main
+            return gui_main(db=args.db, notify=not args.no_notify)
         if args.command == "health":
             from .health import report
             r = report()
             with _closing(AlertStore(args.db)) as store:
                 _emit(r["alerts"], store, args.json, {"geral": LABEL[r["overall"]], "defender_utilizavel": r["defender_usable"],
-                                                     "controle_de_execucao": r["execution_control"]})
+                                                     "controle_de_execucao": r["execution_control"]}, make_notifier(store))
             return 2 if not r["defender_usable"] else 0
         if args.command == "watch-downloads":
             from .downloads import analyze_download, watch as watch_downloads
             analyzer = (lambda p: analyze_download(p, use_defender=False)) if args.no_defender else analyze_download
             with _closing(AlertStore(args.db)) as store:
+                notifier = make_notifier(store)
                 for r in watch_downloads(args.folder, args.interval, args.cycles, analyzer=analyzer,
-                                         scan_existing=args.scan_existing):
-                    _emit(r["alerts"], store, args.json, {"arquivo": r["file"], "veredito": r["verdict"]})
+                                         scan_existing=args.scan_existing,
+                                         on_cycle=notifier.tick if notifier else None):
+                    _emit(r["alerts"], store, args.json, {"arquivo": r["file"], "veredito": r["verdict"]}, notifier)
             return 0
         if args.command == "snapshot":
             from .installdiff import save, take_snapshot
@@ -118,7 +134,7 @@ def main():
             from .installdiff import diff, load
             with _closing(AlertStore(args.db)) as store:
                 alerts = diff(load("before"), load("after"))
-                _emit(alerts, store, args.json)
+                _emit(alerts, store, args.json, notifier=make_notifier(store))
             return 1 if any(a.level in {"critical", "unavailable"} for a in alerts) else 0
         if args.command == "alerts":
             with _closing(AlertStore(args.db)) as store:
