@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import stat
+import uuid
 from pathlib import Path
 from nitroguard.windows.powershell import ps
 
@@ -53,7 +54,7 @@ $recent = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { $_.InitialD
   AntivirusEnabled = [bool]$s.AntivirusEnabled
   RealTimeProtectionEnabled = [bool]$s.RealTimeProtectionEnabled
   AntivirusSignatureAge = [int]$s.AntivirusSignatureAge
-  Recent = @($recent | ForEach-Object { @{ ThreatID = [long]$_.ThreatID; Resources = @($_.Resources | ForEach-Object { [string]$_ }) } })
+  Recent = @($recent | ForEach-Object { @{ DetectionID = [string]$_.DetectionID; ThreatID = [long]$_.ThreatID; Resources = @($_.Resources | ForEach-Object { [string]$_ }) } })
 } | ConvertTo-Json -Compress -Depth 5
 """
 
@@ -63,7 +64,7 @@ DETECTIONS_PS = r"""
 $since = (Get-Date).AddHours(-1)
 $recent = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { $_.InitialDetectionTime -ge $since } | Select-Object -First 200)
 [ordered]@{
-  Recent = @($recent | ForEach-Object { @{ ThreatID = [long]$_.ThreatID; Resources = @($_.Resources | ForEach-Object { [string]$_ }) } })
+  Recent = @($recent | ForEach-Object { @{ DetectionID = [string]$_.DetectionID; ThreatID = [long]$_.ThreatID; Resources = @($_.Resources | ForEach-Object { [string]$_ }) } })
 } | ConvertTo-Json -Compress -Depth 5
 """
 
@@ -109,6 +110,32 @@ def count_matches(data, path):
     return n
 
 
+def detection_ids(result, path):
+    """Stable native detection GUIDs associated with the resource."""
+    if result.get("status") != "ok":
+        return []
+    try:
+        data=json.loads(result["output"])
+        recent=data.get("Recent",[])
+        if isinstance(recent,dict):
+            recent=[recent]
+        ids=set()
+        for row in recent[:200]:
+            resources=row.get("Resources",[])
+            if isinstance(resources,str):
+                resources=[resources]
+            if any(resource_matches(x,path) for x in resources):
+                try:
+                    ident=uuid.UUID(row.get("DetectionID",""))
+                    if ident.int:
+                        ids.add(str(ident))
+                except (ValueError,TypeError,AttributeError):
+                    pass
+        return sorted(ids)
+    except (ValueError,KeyError,TypeError,AttributeError):
+        return []
+
+
 def interpret_scan(result, path=None):
     """Map the PowerShell result to (defender, verdict, detail). Never returns 'safe'."""
     from nitroguard.windows.health import defender_usable
@@ -152,10 +179,15 @@ BLOCKED_NOTE = ("O Defender detectou uma ameaça neste arquivo e bloqueou ou rem
 
 def blocked_report(path, ps_fn=None):
     """Report for a file we cannot read; threat only if the Defender actually names it."""
-    n = recent_detections_for(path, ps_fn)
+    result=(ps_fn or ps)(DETECTIONS_PS,timeout=60)
+    try:
+        data=json.loads(result["output"]) if result.get("status")=="ok" else {}
+        n=count_matches(data,os.path.abspath(str(path))) if isinstance(data,dict) else None
+    except (ValueError,KeyError,TypeError):
+        n=None
     if n:
         return {"verdict": "threat_detected", "defender": "blocked_by_defender", "note": BLOCKED_NOTE,
-                "sha256": None, "flags": []}
+                "sha256": None, "flags": [], "detection_ids":detection_ids(result,os.path.abspath(str(path)))}
     return None
 
 
@@ -170,6 +202,7 @@ def scan(path):
         raise
     result = ps(SCAN_PS, {"NITRO_SCAN_PATH": str(p)}, timeout=600)
     report["defender"], report["verdict"], report["note"] = interpret_scan(result, p)
+    report["detection_ids"] = detection_ids(result,p)
     # The requested file may have changed or been remediated. Never discard a positive alert.
     try:
         current = fingerprint(p)
@@ -181,7 +214,7 @@ def scan(path):
         if report["verdict"] != "threat_detected":
             blocked = blocked_report(p)
             if blocked:
-                report.update({k: blocked[k] for k in ("verdict", "defender", "note")})
+                report.update({k: blocked[k] for k in ("verdict", "defender", "note", "detection_ids")})
             else:
                 report["verdict"] = "inconclusive"
     return report
