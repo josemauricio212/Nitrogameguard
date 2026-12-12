@@ -17,7 +17,11 @@ try {
 TOKEN = r"""
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 $p = [Security.Principal.WindowsPrincipal]::new($id)
-@{elevated_admin=$p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)} | ConvertTo-Json -Compress
+$elevated = $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+# With UAC, an administrator account runs with a filtered token where BUILTIN\Administrators
+# (S-1-5-32-544) is present only as a deny-only SID, so IsInRole returns false (P6).
+$denyOnlyAdmin = @($id.Claims | Where-Object { $_.Type -like '*denyonlysid' -and $_.Value -eq 'S-1-5-32-544' }).Count -gt 0
+@{elevated_admin=$elevated; admin_account=($elevated -or $denyOnlyAdmin)} | ConvertTo-Json -Compress
 """
 
 def query(script, ps_fn):
@@ -45,7 +49,20 @@ def personal(ps_fn=ps):
     elevated = d.get("elevated_admin")
     if type(elevated) is not bool:
         elevated = None
-    return {"elevated_admin":elevated, "isolation_verified":False,
+    admin_account = d.get("admin_account")
+    if type(admin_account) is not bool:
+        admin_account = None
+    if admin_account:
+        account = "administrator"  # includes admin accounts running non-elevated under UAC
+        warning = "Esta conta é administradora. Para jogos de fontes não oficiais, use uma conta padrão separada."
+    elif admin_account is False:
+        account = "standard"
+        warning = None
+    else:
+        account = "unknown"
+        warning = None
+    return {"elevated_admin":elevated, "admin_account":admin_account, "account_type":account,
+            "warning":warning, "isolation_verified":False,
             "status":"review_required" if elevated is not None else "unavailable",
             "checklist":["Use conta padrão separada para jogos, sem sessões pessoais.",
                          "Prefira dispositivo confiável separado para dados sensíveis.",
