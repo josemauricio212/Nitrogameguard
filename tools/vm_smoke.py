@@ -89,4 +89,12 @@ cap = ("Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
        f"$i.Save('{Path('gui.png').resolve()}');'ok'")
 log(f"\n### Interface\nAberta: {gui.poll() is None} · captura: {ps(cap)[1][-200:]}")
 gui.kill()
+try:  # imagem reduzida em base64 no log, porque o artefato pode não ser baixável
+    small = ("Add-Type -AssemblyName System.Drawing;$i=[System.Drawing.Image]::FromFile('" + str(Path('gui.png').resolve()) + "');"
+             "$s=New-Object System.Drawing.Bitmap $i,($i.Width/2),($i.Height/2);$s.Save('" + str(Path('gui-small.jpg').resolve()) + "',[System.Drawing.Imaging.ImageFormat]::Jpeg);'ok'")
+    ps(small)
+    import base64
+    print("GUI-B64-BEGIN"); print(base64.b64encode(Path("gui-small.jpg").read_bytes()).decode()); print("GUI-B64-END", flush=True)
+except Exception as e:
+    log(f"miniatura: {e}")
 Path("vm-report.md").write_text("\n".join(OUT), encoding="utf-8")
