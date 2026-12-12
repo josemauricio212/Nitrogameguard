@@ -15,7 +15,8 @@ jobs:
           python-version: '3.12'
       - name: Ligar proteção em tempo real (só nesta VM descartável)
         run: |
-          Set-MpPreference -DisableRealtimeMonitoring $false
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableArchiveScanning $false -DisableIOAVProtection $false -DisableBehaviorMonitoring $false
+          foreach ($x in @((Get-MpPreference).ExclusionPath)) { if ($x) { Remove-MpPreference -ExclusionPath $x } }
           Start-Sleep 5
           Get-MpComputerStatus | Select RealTimeProtectionEnabled,AntivirusEnabled,AMRunningMode
       - run: python tools/vm_smoke.py
