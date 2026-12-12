@@ -55,19 +55,28 @@ def copy_verified(source, target, expected=None, confirm=False):
     dst=destination(target)
     if src.suffix.lower() not in DOCUMENTS or src.suffix.lower()!=dst.suffix.lower():
         raise ValueError("Use matching supported document extensions")
-    # Open once and verify the same handle before writing. Directory races remain.
+    # Path metadata and handle metadata can disagree on Windows/Python 3.12.
+    # Keep path/link checks above; compare stable metadata from the SAME open handle.
+    # This does not eliminate path/directory substitution races in hostile folders.
     with src.open("rb") as inp:
-        if file_identity(os.fstat(inp.fileno()))!=file_identity(src.stat()):
-            raise ValueError("Source identity changed")
+        initial = os.fstat(inp.fileno())
+        if (not stat.S_ISREG(initial.st_mode) or initial.st_nlink != 1
+                or getattr(initial, "st_file_attributes", 0) & 1024):
+            raise ValueError("Unsupported source handle")
         digest,size=bounded_read(inp)
+        if file_identity(os.fstat(inp.fileno())) != file_identity(initial):
+            raise ValueError("Source changed during verification")
         if expected is not None and digest!=expected:
             raise ValueError("Source hash differs from trusted backup record")
         inp.seek(0)
+        if file_identity(os.fstat(inp.fileno())) != file_identity(initial):
+            raise ValueError("Source changed before copy")
         with dst.open("xb") as out:
             copied,n=bounded_read(inp,out)
             out.flush()
             os.fsync(out.fileno())
-        if copied!=digest or n!=size:
+        if (copied!=digest or n!=size
+                or file_identity(os.fstat(inp.fileno())) != file_identity(initial)):
             raise ValueError("Copy verification failed; do not use destination")
     with checked_file(dst).open("rb") as out:
         verified,n=bounded_read(out)
