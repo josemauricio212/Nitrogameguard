@@ -254,7 +254,15 @@ class DownloadWatcher:
             changed = (st.st_size, st.st_mtime_ns) != sig
         except OSError:
             changed = True
-        if changed:  # post-inspection recheck (from PR #6): result is void, analyze again later
+        if changed and result.get("verdict") == "threat_detected":
+            # The Defender usually blocks or removes a detected file; that is not a reason to
+            # analyze it again and raise a duplicate critical alert (seen in VM-HYDRA-01).
+            try:
+                st = os.stat(path)
+                self.done[rel] = (st.st_size, st.st_mtime_ns)
+            except OSError:
+                self.done[rel] = sig
+        elif changed:  # post-inspection recheck (from PR #6): result is void, analyze again later
             if result.get("verdict") != "threat_detected":
                 result["verdict"] = "inconclusive"
                 result["alerts"] = [a for a in result.get("alerts", []) if a.code != "download_checked"]

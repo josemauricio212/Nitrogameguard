@@ -103,7 +103,20 @@ for title, name, writer, expected in SCENES:
 # arquivo parcial que nunca termina: o vigia deve ignorar
 (dl / "Jogo-Grande.zip.aria2").write_bytes(b"aria2"); (dl / "Jogo-Grande.zip").write_bytes(filler)
 log(f"\n## 9. Download ainda em andamento (Jogo-Grande.zip + .aria2)\n[{t()}] deixado incompleto de propósito")
-time.sleep(10)
+# espera o vigia terminar a fila (no máximo 3 min) antes de encerrar
+sys.path.insert(0, os.getcwd())
+from nitroguard.core.alerts import AlertStore
+wanted = {name for _, name, _ in ROWS}
+deadline = time.time() + 180
+while time.time() < deadline:
+    st = AlertStore(db)
+    subjects = {a.get("subject") for _i, a, _r in st.pending(minimum="info")}
+    st.close()
+    if wanted <= subjects:
+        break
+    time.sleep(3)
+log(f"[{t()}] fila do vigia terminada")
+time.sleep(6)
 watcher.terminate()
 out, _ = watcher.communicate(timeout=60)
 
@@ -150,6 +163,7 @@ log("\n## 10. Instalação de um jogo que se instala para iniciar com o Windows"
 r = subprocess.run(base + ["snapshot", "before"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
 log(f"[{t()}] foto 'antes': código {r.returncode}")
 install_ps = (
+    "$k = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'; if (-not (Test-Path $k)) { New-Item -Path $k | Out-Null }; "
     "New-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'GameUpdaterSim' -Value 'notepad.exe' -PropertyType String -Force | Out-Null; "
     "$a = New-ScheduledTaskAction -Execute 'notepad.exe'; $tr = New-ScheduledTaskTrigger -AtLogOn; "
     "Register-ScheduledTask -TaskName 'GameHelperSim' -Action $a -Trigger $tr -Force | Out-Null; "
