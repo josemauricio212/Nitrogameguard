@@ -58,8 +58,16 @@ def run(store, notifier, folder=None, indicators=None, cycles=4, sleeper=time.sl
     seen = set()
     old_inventory = None
     old_docs = None
+    last_poll = None
     for i in range(cycles):
-        alerts = event_alerts(events_fn(seconds=45, limit=300), seen, indicators or set())
+        now = time.monotonic()
+        elapsed = 0 if last_poll is None else now - last_poll
+        last_poll = now
+        alerts = event_alerts(events_fn(seconds=min(600, max(45, int(elapsed)+15)), limit=300), seen, indicators or set())
+        if elapsed > 585:
+            alerts.append(Alert(UNAVAILABLE, "event_poll_gap", "Intervalo de monitoramento excedido",
+                                "Uma janela de eventos pode ter sido perdida.", "Cobertura incompleta.",
+                                "Confira o estado do agente e do Defender."))
         if i % 4 == 0:
             alerts.extend(health_fn()["alerts"])
         if i % 8 == 0:
