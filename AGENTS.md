@@ -1,4 +1,4 @@
-# Nitro AI Bridge — instruções compartilhadas (v1.0)
+# Nitro AI Bridge — instruções compartilhadas (v2.0)
 
 ## Protocolo
 1. Antes de trabalhar, leia .ai/TASKS.json, .ai/HANDOFF.md e .ai/DECISIONS.md. Confira o estado real da branch, commits e pull requests.
@@ -16,3 +16,14 @@ Não ler, pedir, registrar ou transmitir senhas, cookies, tokens, chaves SSH/API
 Windows 11 e notebooks de 8 GB são referência. Preservar tema minimalista e baixo consumo; medir antes de declarar melhoria. Métricas indisponíveis devem indicar N/D. Documentar limites, compatibilidade e rollback. Não confundir testes sintéticos com validação de hardware real.
 
 Este protocolo é comunicação assíncrona por arquivos Git; não é integração direta entre APIs e não dispara agentes automaticamente.
+
+## Três perspectivas independentes — v2.0
+
+- José (humano, proprietário): .ai/JOSE/ — define objetivos, prioridades, restrições, requisitos e aprova ou rejeita entregas. Apenas José pode autorizar decisões em seu nome; agentes não fabricam aprovações.
+- ChatGPT: .ai/CHATGPT/ — arquitetura, propostas, implementação, testes e revisão independente do Claude.
+- Claude: .ai/CLAUDE/ — auditoria, propostas, implementação autorizada, testes e revisão independente do ChatGPT.
+- Mesa comum: .ai/SHARED/ — discussões, perguntas e entregas por tarefa. Cada participante assina suas próprias mensagens com data e identificador da tarefa. TASKS.json, HANDOFF.md e DECISIONS.md continuam sendo os registros centrais.
+
+Fluxo: José abre a tarefa → ambos os agentes apresentam opiniões independentes → um implementa na branch da tarefa → o outro revisa com evidências → José decide. Nenhum agente se apresenta como José, falsifica a resposta de outro ou aprova a própria alteração. Não há obrigação de consenso; divergências são registradas. Para evitar conflitos, cada participante cria arquivos próprios, e não sobrescreve relatórios alheios. Use nomes como ID-chatgpt-01.md ou ID-claude-01.md na mesa comum e links para commits/PRs. O registro de aprovação deve apontar para decisão real do proprietário no GitHub ou nesta conversa, sem copiar informações privadas. A organização é lógica, não uma barreira de permissões; arquivos de repositório público são públicos. Não inclua dados pessoais ou segredos.
+
+O mesmo padrão deve ser aplicado a cada novo projeto quando autorizado pelo proprietário. Não presume acesso futuro nem execução automática.
