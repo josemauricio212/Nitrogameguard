@@ -1,6 +1,8 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 from nitroguard.recovery.backup import copy_verified
 from nitroguard.shields.preflight import preflight
 
@@ -15,6 +17,45 @@ class RecoveryTests(unittest.TestCase):
             copy_verified(bak,restored,result["sha256"],confirm=True)
             self.assertEqual(restored.read_bytes(),b"harmless document")
             self.assertEqual(src.read_bytes(),b"changed")
+    def test_path_stat_identity_can_differ_from_handle(self):
+        # Reproduce Windows metadata discrepancy without needing Windows.
+        with tempfile.TemporaryDirectory() as d:
+            p,q=Path(d)/"a.txt",Path(d)/"b.txt"
+            p.write_bytes(b"synthetic backup fixture")
+            real_stat=Path.stat
+            def different_path_stat(path, *args, **kwargs):
+                result=real_stat(path,*args,**kwargs)
+                if path==p:
+                    altered=Mock(wraps=result)
+                    altered.st_dev=result.st_dev+1
+                    altered.st_ino=result.st_ino+1
+                    return altered
+                return result
+            with patch.object(Path,"stat",different_path_stat):
+                result=copy_verified(p,q,confirm=True)
+            self.assertEqual(result["status"],"copy_verified")
+            self.assertEqual(q.read_bytes(),p.read_bytes())
+
+    def test_same_handle_change_still_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            p,q=Path(d)/"a.txt",Path(d)/"b.txt"
+            p.write_bytes(b"synthetic backup fixture")
+            original=os.fstat
+            calls=0
+            def changed_stat(fd):
+                nonlocal calls
+                result=original(fd)
+                calls+=1
+                if calls>=3:
+                    altered=Mock(wraps=result)
+                    altered.st_mtime_ns=result.st_mtime_ns+1
+                    return altered
+                return result
+            with patch("nitroguard.recovery.backup.os.fstat",side_effect=changed_stat):
+                with self.assertRaisesRegex(ValueError,"changed"):
+                    copy_verified(p,q,confirm=True)
+            self.assertFalse(q.exists())
+
     def test_no_overwrite(self):
         with tempfile.TemporaryDirectory() as d:
             p,q=Path(d)/"a.txt",Path(d)/"b.txt"
