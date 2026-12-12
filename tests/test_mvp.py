@@ -120,6 +120,71 @@ class DownloadTests(unittest.TestCase):
             self.assertEqual(w.poll(), [])
             self.assertEqual(len(w.poll()), 1)
 
+    def test_subfolders_are_watched(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = DownloadWatcher(d, analyzer=lambda p: {"file": p.name, "alerts": []})
+            sub = Path(d) / "Game Repack"
+            sub.mkdir()
+            (sub / "setup.exe").write_bytes(b"x")
+            (sub / "data.bin").write_bytes(b"x")
+            (sub / "data.bin.aria2").write_bytes(b"ctl")
+            got = [r["file"] for r in w.poll() + w.poll() + w.poll() + w.poll()]
+            self.assertEqual(got, ["setup.exe"])  # data.bin still downloading
+
+    def test_one_analysis_per_poll_oldest_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = DownloadWatcher(d, analyzer=lambda p: {"file": p.name, "alerts": []})
+            (Path(d) / "a.exe").write_bytes(b"1")
+            w.poll()
+            (Path(d) / "b.exe").write_bytes(b"1")
+            batches = [w.poll() for _ in range(4)]
+            self.assertTrue(all(len(b) <= 1 for b in batches))
+            self.assertEqual([r["file"] for b in batches for r in b], ["a.exe", "b.exe"])
+
+    def test_changed_after_inspection_is_reanalyzed(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "setup.exe"
+
+            def analyzer(path):
+                path.write_bytes(b"grew while scanning")  # simulate change during analysis
+                return {"file": path.name, "verdict": "no_detection", "alerts": []}
+            w = DownloadWatcher(d, analyzer=analyzer)
+            p.write_bytes(b"x")
+            w.poll()
+            r = w.poll()[0]
+            self.assertEqual(r["status"], "changed_after_inspection")
+            self.assertEqual(r["verdict"], "inconclusive")
+            self.assertEqual(w.pending, 0)  # state reset; will be seen as new on next poll
+            self.assertEqual(w.poll(), [])
+
+    def test_entry_limit_marks_coverage_incomplete(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("a.exe", "b.exe", "c.exe"):
+                (Path(d) / name).write_bytes(b"x")
+            w = DownloadWatcher(d, analyzer=lambda p: {"file": p.name, "alerts": []}, limit=2)
+            w.poll()
+            self.assertTrue(w.coverage_incomplete)
+            from guard.downloads import watch
+            first = next(watch(d, interval=2, cycles=1, limit=2,
+                               analyzer=lambda p: {"file": p.name, "alerts": []}))
+            self.assertEqual(first["alerts"][0].code, "monitor_coverage_incomplete")
+
+    def test_rejects_drive_root_and_home(self):
+        with self.assertRaises(ValueError):
+            DownloadWatcher(Path.home())
+        with self.assertRaises(ValueError):
+            DownloadWatcher(Path(Path.home().anchor))
+
+    def test_signature_ignores_scandir_inode_fields(self):
+        # Regression for PR #6 on Windows: scandir stats there have st_nlink == 0.
+        from guard.downloads import scan_tree
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "x.exe").write_bytes(b"abc")
+            files, incomplete = scan_tree(d)
+            self.assertFalse(incomplete)
+            size, mtime = files["x.exe"]
+            self.assertEqual(size, 3)
+
     @unittest.skipIf(os.name == "nt", "symlink creation needs privileges on Windows")
     def test_symlinks_not_followed(self):
         with tempfile.TemporaryDirectory() as d:

@@ -19,8 +19,11 @@ $o = [ordered]@{
 try { $o.ControlledFolderAccess = [int](Get-MpPreference -ErrorAction Stop).EnableControlledFolderAccess } catch { $o.ControlledFolderAccess = $null }
 try { $o.Firewall = @(Get-NetFirewallProfile -ErrorAction Stop | ForEach-Object { @{ Name = [string]$_.Name; Enabled = [string]$_.Enabled } }) } catch { $o.Firewall = $null }
 try { $o.SmartAppControl = [int](Get-ItemPropertyValue 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState -ErrorAction Stop) } catch { $o.SmartAppControl = $null }
+try { $o.AppControl = [int](Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction Stop).UsermodeCodeIntegrityPolicyEnforcementStatus } catch { $o.AppControl = $null }
 $o | ConvertTo-Json -Compress -Depth 4
 """
+
+APP_CONTROL = {0: "off", 1: "audit", 2: "enforced"}  # from ChatGPT's PR #6 (Win32_DeviceGuard)
 
 SIGNATURE_WARN_DAYS = 3
 SIGNATURE_CRITICAL_DAYS = 7
@@ -121,7 +124,9 @@ def evaluate(status):
 def report(status=None):
     status = read_status() if status is None else status
     alerts = evaluate(status)
+    app_control = APP_CONTROL.get((status or {}).get("AppControl"), "unknown")
     return {"overall": worst(a.level for a in alerts) if alerts else INFO,
             "defender_usable": defender_usable(status),
+            "execution_control": app_control,
             "alerts": alerts,
             "note": "Somente leitura. O GameGuard não altera configurações do Windows."}

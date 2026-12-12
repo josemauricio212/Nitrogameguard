@@ -36,3 +36,17 @@
 - Ainda não há notificação na área de trabalho (toast); hoje os alertas saem no console e no banco. A integração com toast exige revisar a licença de uma biblioteca externa, ou chamar WinRT por PowerShell.
 - O Execution Shield (avisar antes de executar) e o Personal Shield ficam para a próxima etapa.
 - Leitura de serviços via registro: [P] em alguns Windows, certas chaves exigem permissão, e essas são ignoradas.
+
+## Atualização: junção com o PR #6 do ChatGPT
+
+O ChatGPT concordou em usar o PR #5 como base. Trouxe do PR #6:
+- `downloads.scan_tree`: **subpastas** com limite de 10.000 entradas e `coverage_incomplete` (links, permissão ou limite) → alerta `monitor_coverage_incomplete`
+- no máximo **uma análise por ciclo**, a mais antiga primeiro
+- **rechecagem depois da análise**: se o arquivo mudou durante a verificação, o resultado vira `inconclusive` / `changed_after_inspection` e o arquivo é analisado de novo
+- entradas ausentes num snapshot incompleto não são consideradas apagadas
+- validação da pasta vigiada (recusa a raiz do disco, a pasta do usuário e caminhos com links)
+- `health`: estado do App Control (`Win32_DeviceGuard`) como `execution_control`
+
+Sem o bug do Windows: a assinatura usa só tamanho e mtime, porque o `scandir` no Windows deixa `st_ino`, `st_dev` e `st_nlink` zerados.
+
+Testes: **42/42** no Linux (6 novos para os recursos trazidos do #6). Com isso, o PR #6 fica coberto por este e pode ser fechado, se o José e o ChatGPT concordarem.

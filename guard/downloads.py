@@ -2,8 +2,13 @@
 
 Uses periodic snapshots instead of change notifications. A snapshot diff
 cannot "lose events" the way a notification queue can: anything that changed
-between two polls is seen on the next poll. Files are checked one at a time.
-Nothing is executed, moved or deleted.
+between two polls is seen on the next poll. Subfolders are included up to an
+entry limit; when the limit is hit or something cannot be read, coverage is
+reported as incomplete instead of pretending everything was seen.
+At most one file is analyzed per poll. Nothing is executed, moved or deleted.
+
+Merged from Claude (PR #5) and ChatGPT (PR #6): recursion, coverage flag,
+one-operation-per-cycle and post-inspection recheck come from PR #6.
 """
 import os
 import stat
@@ -14,24 +19,57 @@ from .engine import EXECUTABLE, checked_file, fingerprint, scan
 from .windows import ps
 
 PARTIAL = {".crdownload", ".part", ".partial", ".tmp", ".download", ".aria2", ".!qb", ".opdownload"}
-SCAN_EXT = EXECUTABLE | {".zip", ".rar", ".7z", ".iso", ".img", ".cab"}
+SCAN_EXT = EXECUTABLE | {".zip", ".rar", ".7z", ".iso", ".img", ".cab", ".msix", ".appx", ".hta",
+                         ".wsf", ".jar", ".cpl", ".com"}
 MAX_HASH_BYTES = 2 * 1024 ** 3
+MAX_ENTRIES = 10000
+
+
+def _is_link(st, entry=None):
+    if entry is not None and entry.is_symlink():
+        return True
+    return bool(getattr(st, "st_file_attributes", 0) & 1024)
+
+
+def scan_tree(folder, limit=MAX_ENTRIES):
+    """Regular files under folder: ({relative_path: (size, mtime_ns)}, incomplete).
+
+    Only size and mtime are used: on Windows, os.scandir leaves st_ino, st_dev
+    and st_nlink at zero (documented Python behavior), so they must not be
+    part of the signature. Hardlink/identity checks happen later in
+    engine.checked_file, which uses a real os.stat().
+    """
+    root = Path(folder)
+    out, incomplete, count = {}, False, 0
+    stack = [root]
+    while stack:
+        directory = stack.pop()
+        try:
+            it = os.scandir(directory)
+        except OSError:
+            incomplete = True
+            continue
+        with it:
+            for entry in it:
+                count += 1
+                if count > limit:
+                    return out, True
+                try:
+                    st = entry.stat(follow_symlinks=False)
+                    if _is_link(st, entry):
+                        incomplete = True  # links/junctions are not followed
+                    elif stat.S_ISDIR(st.st_mode):
+                        stack.append(Path(entry.path))
+                    elif stat.S_ISREG(st.st_mode):
+                        out[str(Path(entry.path).relative_to(root))] = (st.st_size, st.st_mtime_ns)
+                except OSError:
+                    incomplete = True
+    return out, incomplete
 
 
 def list_files(folder):
-    """Top-level regular files only: {name: (size, mtime_ns)}. Links are skipped."""
-    out = {}
-    with os.scandir(folder) as it:
-        for entry in it:
-            try:
-                if entry.is_symlink():
-                    continue
-                st = entry.stat(follow_symlinks=False)
-            except OSError:
-                continue
-            if stat.S_ISREG(st.st_mode) and not getattr(st, "st_file_attributes", 0) & 1024:
-                out[entry.name] = (st.st_size, st.st_mtime_ns)
-    return out
+    """Backward-compatible helper: files only, ignoring the coverage flag."""
+    return scan_tree(folder)[0]
 
 
 def is_partial(name, names):
@@ -137,41 +175,93 @@ def download_alerts(r, risky):
     return out
 
 
+def watch_root(folder):
+    """Validate the watched folder (from PR #6): a dedicated, existing, non-link folder."""
+    p = Path(os.path.abspath(folder))
+    if p == Path(p.anchor) or p == Path.home():
+        raise ValueError("Escolha uma pasta de downloads específica, não a raiz do disco nem a pasta do usuário")
+    for q in (p, *p.parents):
+        if q.is_symlink() or getattr(q.lstat(), "st_file_attributes", 0) & 1024:
+            raise ValueError("Pastas com links ou pontos de nova análise não são suportadas")
+    if not p.is_dir():
+        raise ValueError("A pasta precisa existir")
+    return p
+
+
 class DownloadWatcher:
-    def __init__(self, folder, analyzer=analyze_download, stable_polls=2, scan_existing=False):
-        self.folder = Path(folder)
+    def __init__(self, folder, analyzer=analyze_download, stable_polls=2, scan_existing=False, limit=MAX_ENTRIES):
+        self.folder = watch_root(folder)
         self.analyzer = analyzer
         self.stable_polls = max(2, int(stable_polls))
-        self.state = {}
-        self.done = {} if scan_existing else dict(list_files(self.folder))
+        self.limit = max(1, min(int(limit), MAX_ENTRIES))
+        self.state = {}   # rel -> (sig, stable_count, first_stable_seq)
+        self.seq = 0
+        files, self.coverage_incomplete = scan_tree(self.folder, self.limit)
+        self.done = {} if scan_existing else dict(files)
 
     def poll(self):
-        current = list_files(self.folder)
+        current, incomplete = scan_tree(self.folder, self.limit)
+        self.coverage_incomplete = incomplete
         names = set(current)
+        if not incomplete:  # entries missing from an incomplete snapshot are not assumed deleted
+            self.state = {k: v for k, v in self.state.items() if k in names}
+            self.done = {k: v for k, v in self.done.items() if k in names}
         ready = []
-        for name, sig in current.items():
-            if is_partial(name, names):
-                self.state.pop(name, None)
+        for rel, sig in current.items():
+            if is_partial(rel, names):
+                self.state.pop(rel, None)
                 continue
-            prev = self.state.get(name)
-            count = prev[1] + 1 if prev and prev[0] == sig else 1
-            self.state[name] = (sig, count)
-            if count >= self.stable_polls and self.done.get(name) != sig:
-                ready.append((name, sig))
-        for gone in set(self.state) - names:
-            self.state.pop(gone, None)
-        results = []
-        for name, sig in ready:  # strictly one file at a time
-            results.append(self.analyzer(self.folder / name))
-            self.done[name] = sig
-        return results
+            prev = self.state.get(rel)
+            if prev and prev[0] == sig:
+                count, first = prev[1] + 1, prev[2]
+            else:
+                self.seq += 1
+                count, first = 1, self.seq
+            self.state[rel] = (sig, count, first)
+            if count >= self.stable_polls and self.done.get(rel) != sig:
+                ready.append((first, rel, sig))
+        if not ready:
+            return []
+        _, rel, sig = min(ready)  # at most one expensive analysis per poll, oldest first
+        path = self.folder / rel
+        result = self.analyzer(path)
+        try:
+            st = os.stat(path)
+            changed = (st.st_size, st.st_mtime_ns) != sig
+        except OSError:
+            changed = True
+        if changed:  # post-inspection recheck (from PR #6): result is void, analyze again later
+            result["verdict"] = "inconclusive"
+            result["status"] = "changed_after_inspection"
+            self.state.pop(rel, None)
+        else:
+            self.done[rel] = sig
+        result.setdefault("file", rel)
+        return [result]
+
+    @property
+    def pending(self):
+        return sum(1 for rel, (sig, _, _) in self.state.items() if self.done.get(rel) != sig)
+
+
+def coverage_alert():
+    return Alert(ATTENTION, "monitor_coverage_incomplete", "Monitoramento incompleto",
+                 "Nem todos os arquivos da pasta puderam ser vistos (limite de itens, links ou permissão).",
+                 "Arquivos fora da cobertura não são verificados.",
+                 "Escolha uma pasta só para downloads de jogos, sem atalhos ou links dentro.", "monitor")
 
 
 def watch(folder, interval=5, cycles=None, **kw):
     w = DownloadWatcher(folder, **kw)
-    n = 0
+    n, warned = 0, False
     while cycles is None or n < cycles:
-        for result in w.poll():
+        results = w.poll()
+        if w.coverage_incomplete and not warned:
+            warned = True
+            yield {"file": "(monitor)", "verdict": "n/a", "alerts": [coverage_alert()]}
+        elif not w.coverage_incomplete:
+            warned = False
+        for result in results:
             yield result
         n += 1
         if cycles is None or n < cycles:

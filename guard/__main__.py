@@ -75,7 +75,8 @@ def main():
             from .health import report
             r = report()
             with _closing(AlertStore(args.db)) as store:
-                _emit(r["alerts"], store, args.json, {"geral": LABEL[r["overall"]], "defender_utilizavel": r["defender_usable"]})
+                _emit(r["alerts"], store, args.json, {"geral": LABEL[r["overall"]], "defender_utilizavel": r["defender_usable"],
+                                                     "controle_de_execucao": r["execution_control"]})
             return 2 if not r["defender_usable"] else 0
         if args.command == "watch-downloads":
             from .downloads import analyze_download, watch as watch_downloads
