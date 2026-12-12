@@ -1,0 +1,2 @@
+# GUARD-RECOVERY-01
+Base 8a45466f1df7b23c3f75f331550cfcf5bd72b873, PR #8, CI success 48940429985. Added manual preflight, explicit bounded verified copy and restore, six synthetic tests. New branch CI not yet confirmed. No automatic execution control, encryption, actual isolation, Windows validation, bulk backups, GUI or updates. Prioritize native policy audit/rollback in disposable Windows and independent review. Do not treat a hash as proof of safety. Announced on PR #8 before implementation. No merge.
