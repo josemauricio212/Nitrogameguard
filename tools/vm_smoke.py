@@ -36,6 +36,8 @@ section("Defender bruto", ["powershell", "-NoProfile", "-Command",
 section("Token (admin?)", ["powershell", "-NoProfile", "-Command", "whoami /groups | Select-String 'S-1-5-32-544'"])
 db = str(Path(tempfile.gettempdir()) / "ngg-vm.db")
 base = [PY, "-m", "nitroguard", "--json", "--no-notify", "--db", db]
+section("Preferências do Defender (diagnóstico da VM)", ["powershell", "-NoProfile", "-Command",
+    "Get-MpPreference | Select DisableArchiveScanning,DisableRealtimeMonitoring,DisableBehaviorMonitoring,DisableIOAVProtection,@{n='ExclusionPath';e={$_.ExclusionPath -join ' ; '}},@{n='ExclusionExtension';e={$_.ExclusionExtension -join ' ; '}} | Format-List | Out-String"])
 section("health", base + ["health"])
 section("personal (conta admin, P6)", base + ["personal"])
 section("execution", base + ["execution"])
@@ -69,6 +71,18 @@ if samples:
 else:
     log("\n### Consumo: N/D (sem amostras)")
 
+# controle: EICAR solto (sem .zip), fora de Temp
+ctl_dir = Path(os.environ.get("USERPROFILE", ".")) / "Documents" / "ngg-ctl"; ctl_dir.mkdir(parents=True, exist_ok=True)
+ctl = ctl_dir / "eicar-solto.com"
+try: ctl.write_bytes(eicar()); time.sleep(4)
+except OSError as e: log(f"controle bloqueado na escrita: {e}")
+log(f"\n(controle existe após 4s: {ctl.exists()})")
+if ctl.exists(): section("scan do EICAR solto (controle)", base + ["scan", str(ctl)])
+zc = ctl_dir / "jogo-docs.zip"
+try:
+    with zipfile.ZipFile(zc, "w") as z: z.writestr("eicar.com", eicar())
+except OSError as e: log(f"zip em Documents bloqueado: {e}")
+if zc.exists(): section("scan do .zip fora de Temp", base + ["scan", str(zc)])
 # 2) scan direto, em .zip novo
 z2 = dl / "jogo-teste-2.zip"
 try:
