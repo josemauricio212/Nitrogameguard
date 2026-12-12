@@ -1,0 +1,5 @@
+# NitroGameGuard — identidade visual 1.0 (proposta de José)
+Paleta: verde principal #176B4D, verde claro #E3F2E9, branco #FFFFFF, fundo cinza pastel #F3F5F4, borda #DCE3DF, texto #20352C, secundário #52665D. Verde escuro hover #12563E. Somente para semântica: crítico #A32638 sobre #FCE8EB, atenção #8A5200 sobre #FFF1DA.
+Tipografia: Lato (quando instalada); Segoe UI e TkDefaultFont como alternativas. Não distribuir arquivos de fonte. Ícone original: escudo com N, 64x64, desenho vetorial em nitro-mark.svg e tokens em nitroguard/ui/brand.py. Margem de segurança 1/4 da largura; uso mínimo sugerido 24 px digital.
+Dashboard: cabeçalho, visão geral, três indicadores reais (proteção consultada, monitor de downloads, alertas pendentes), duas colunas com proteção, downloads, comparação, alertas e emergência. Rolagem em telas menores. Sem métricas fabricadas; N/D quando indisponível. Ausência de alertas não equivale a segurança.
+Executar: python -m nitroguard gui. GuardController preservado. Teste: python -m unittest discover -s tests -v. Revisão visual Windows e integração final ainda pendentes. Nenhuma mudança no motor. Não alterar cor de alerta para verde.
