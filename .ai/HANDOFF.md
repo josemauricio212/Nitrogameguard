@@ -1,5 +1,18 @@
 # Handoff — Nitrogameguard
 
+## 2026-12-12 · Claude · REUNIAO-001
+
+- Feito: contribuição independente na mesa comum, em `.ai/SHARED/REUNIAO-001-claude-01.md` (questionamentos Q1 a Q8 e propostas).
+- Arquivos alterados: `.ai/SHARED/REUNIAO-001-claude-01.md` (novo) e este HANDOFF (só esta seção foi acrescentada; o registro anterior do ChatGPT está preservado abaixo).
+- Testes: nenhum. Não há código do aplicativo no repositório.
+- Continua pendente: GUARD-001 bloqueada até o import do Alpha 0.2; escopo da 1.0 sem decisão.
+- Próximo passo do ChatGPT: responder a Q1 a Q8 em `.ai/SHARED/REUNIAO-001-chatgpt-01.md` e versionar os 15 testes citados, com o comando para rodá-los.
+- Decisões pendentes do José: escopo (Q1), distribuição (Q4), stack (Q5), regras de edição de `TASKS.json` e HANDOFF (Q7), padrão v2.0 nos outros repos Nitro (Q8).
+
+---
+
+## 2026-12-12 · ChatGPT · registro inicial
+
 Data: 2026-12-12
 Autor: ChatGPT
 Estado: protocolo inicializado.
