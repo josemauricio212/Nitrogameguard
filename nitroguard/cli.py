@@ -68,6 +68,7 @@ def main():
     p.add_argument("--cycles", type=int, help="número de verificações (padrão: contínuo)")
     p.add_argument("--no-defender", action="store_true", help="não pedir verificação ao Defender")
     p.add_argument("--scan-existing", action="store_true", help="verificar também arquivos que já estavam na pasta")
+    p.add_argument("--queue-db", help="fila SQLite experimental em pasta confiável fora dos downloads")
     p = sub.add_parser("snapshot", help="Install Diff: foto do sistema antes/depois de instalar")
     p.add_argument("name", choices=["before", "after"])
     sub.add_parser("diff", help="Install Diff: compara as fotos before e after")
@@ -121,10 +122,21 @@ def main():
             analyzer = (lambda p: analyze_download(p, use_defender=False)) if args.no_defender else analyze_download
             with _closing(AlertStore(args.db)) as store:
                 notifier = make_notifier(store)
-                for r in watch_downloads(args.folder, args.interval, args.cycles, analyzer=analyzer,
-                                         scan_existing=args.scan_existing,
-                                         on_cycle=notifier.tick if notifier else None):
-                    _emit(r["alerts"], store, args.json, {"arquivo": r["file"], "veredito": r["verdict"]}, notifier)
+                options=dict(interval=args.interval, cycles=args.cycles, analyzer=analyzer,
+                             scan_existing=args.scan_existing, on_cycle=notifier.tick if notifier else None)
+                if args.queue_db:
+                    from nitroguard.shields.download_queue import watch_queued
+                    if os.path.abspath(args.queue_db)==os.path.abspath(str(store.path)):
+                        raise ValueError("Use um banco separado para a fila")
+                    reports=watch_queued(args.folder,args.queue_db,**options)
+                else:
+                    reports=watch_downloads(args.folder,**options)
+                for r in reports:
+                    extra={"arquivo": r["file"], "veredito": r["verdict"]}
+                    for k in ("stage","job_id","analysis_failed","observation_changed","pending"):
+                        if k in r:
+                            extra[k]=r[k]
+                    _emit(r["alerts"],store,args.json,extra,notifier)
             return 0
         if args.command == "snapshot":
             from nitroguard.shields.install import save, take_snapshot
