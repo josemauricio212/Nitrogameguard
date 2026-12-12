@@ -6,6 +6,7 @@ firewall nem exclusões. Gera vm-report.md e gui.png na pasta atual.
 import json, os, subprocess, sys, tempfile, threading, time, zipfile
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")
 PY = sys.executable
 OUT = []
 def log(s=""): print(s, flush=True); OUT.append(s)
