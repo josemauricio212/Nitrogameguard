@@ -1,5 +1,19 @@
-# NitroGameGuard
+# NitroGameGuard — alpha 0.1
 
-Projeto experimental de segurança de jogos e contas acadêmicas. Repositório inicializado com o protocolo Nitro AI Bridge; código do aplicativo ainda não importado. Não instalar como antivírus nem tratar como proteção validada.
+Complemento experimental do Microsoft Defender para Windows 11. Python 3.11+; sem dependências Python externas, sem telemetria remota. Não é antivírus, sandbox, bloqueador em tempo real ou garantia contra roubo de contas.
 
-Leia [AGENTS.md](AGENTS.md) e [.ai/HANDOFF.md](.ai/HANDOFF.md).
+## Uso (PowerShell, na pasta do projeto)
+
+- `python -m guard inspect "C:\Users\Demo\Downloads\arquivo.exe"` — hash SHA-256 e extensão suspeita. Não executa o arquivo; resultado sempre inconclusivo.
+- `python -m guard scan "C:\Users\Demo\Downloads\arquivo.exe"` — solicita análise personalizada ao Defender, que pode remediar conforme sua política. Confira Histórico de proteção. Pode exigir elevação apenas para a operação do Defender. Não execute o Guard inteiro como administrador.
+- `python -m guard monitor --cycles 4` — leitura de eventos Sysmon 1, 3, 10, se instalados e configurados pelo usuário; alertas de execução em Downloads/Temp e acesso de leitura a LSASS. Não detecta roubo de cookies, nem lê credenciais.
+- `python -m guard monitor --game-mode --cycles 4 --ioc-file indicators.txt` — coleta limitada, a cada 60 s; arquivo opcional com um IP conhecido por linha. Sem indicadores não gera alertas de IP; não bloqueia tráfego.
+- `python -m guard hold "C:\Users\Demo\Downloads\arquivo.exe" --confirm` — move manualmente para pasta local, sem executar, somente Downloads padrão e mesmo volume. **Não é quarentena segura**; use o Histórico de proteção do Defender para quarentena de malware. Não use com arquivos reais suspeitos até revisão de segurança. Metadados locais preservam origem; recuperação manual somente após avaliação por Defender, sem sobrescrever arquivos.
+- `python -m guard lab` — dados fictícios, sem iniciar processos ou abrir conexões.
+- `python -m unittest discover -s tests -v` — testes unitários.
+
+## Limites e segurança
+
+Não instala Sysmon automaticamente, não muda firewall/Defender e não coleta linhas de comando, tokens, senhas, cookies ou conteúdo de processos. Alertas são hipóteses; eventos ausentes, permissões insuficientes, truncamento e perda entre amostras podem causar falsos negativos. Sem serviço residente, GUI, reputação online, proteção antitamper ou bloqueio de execução. Operações sobre arquivos podem sofrer corrida TOCTOU; não tratar staging como barreira de segurança. Consumo real no Nitro 8 GB ainda não medido. Não usar com malware real.
+
+Fontes: [Sysmon](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon), [Start-MpScan](https://learn.microsoft.com/powershell/module/defender/start-mpscan). Protocolo: [AGENTS.md](AGENTS.md).
