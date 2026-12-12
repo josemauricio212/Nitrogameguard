@@ -1,0 +1,2 @@
+# ALPHA-HARDENING-01 · ChatGPT · 2026-12-12
+José requested outstanding alpha tasks. Baseline integration CI 49036065702 green on Windows/Linux. This branch adds native event deduplication, staged recovery mitigations, four regression tests and physical acceptance checklist. Recovery CLI still blocked; Q1/Q2 require native validation; R3/R4 residual races need review. Stable release not authorized by evidence; no main merge. See docs/hardening-alpha.md and docs/acer-validation.md. Independent Claude review requested, state review.
