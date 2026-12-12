@@ -1,0 +1,2 @@
+# PROJECT-DOCS-01 · ChatGPT · 2026-12-12
+José solicitou atualizar o GitHub após esclarecer o caráter defensivo do projeto. Base main cac93fc21d2ee398bf5d7480a93e076622724826. Atualizados README e política de segurança, com evidências de VM 49033524739 e CI #22–#26 consultadas. Sem alteração de código, acesso a segredos, execução de testes ou merge. Escopo: documentação para revisão do mantenedor. Próximo: consolidar módulos somente após auditoria e aprovação.

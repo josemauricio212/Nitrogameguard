@@ -1,0 +1,7 @@
+# Integration alpha 01
+Base: claude/vm-test-queue @ 312ad64b568e0d232eb75d1790a45cb903435d4b. Source overlays: #22 dashboard, #23/#24 remediation/identity/adaptive, #15/#20 persistence, agent, backup source and read-only repair, #16 synthetic suite, #27 documentation; review reports #18/#25 preserved. Base retains original corrected monitor, experimental queue and VM harness.
+- Production defaults unchanged. GUI proposal from #22 included per José's previous request, not final visual approval. CLI queue remains opt-in. Agent now maps browser/developer/messenger signals.
+- Backup/restore CLI explicitly blocked pending R1–R4. Backup and unsigned installer code included for source review/tests only; do not run or distribute. FileRepair remains bounded and read-only, F1–F5 unresolved. Do not use as release.
+- Q1 duplicate native detection and Q2 noisy stale report remain in queue. L1 original monitor loses offline downloads. Independent review: .ai/CLAUDE/DOWNLOAD-QUEUE-01-review-claude-01.md. VM comparison 49034495213: both 8/8 initial scenarios, queue recovers two missed by original, 20.9 vs 20.4 MB mean watcher RAM; one duplicate critical in queue. No hardware validation.
+- TPM-backed keys, true OS isolation, session revocation, continuous integrated service, signed packaging, final GUI validation pending.
+- This is source consolidation, not production integration or automatic merge. Run python -m unittest discover -s tests -v and both lab entrypoints. Claude review; José approval before main.

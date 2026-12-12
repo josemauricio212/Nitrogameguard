@@ -1,0 +1,2 @@
+# GUARD-PREVENTION-01
+Base PR #7 66797d00cdfd4c51f713aed6ac05d84e491cf98b, CI green run 48940107767. Implements read-only Code Integrity event counts, token status/checklist, emergency guidance and explicit bounded integrity comparison. Six new synthetic tests written; this commit's CI not yet confirmed. No real Windows validation, no policy enforcement, no isolation proof, no automatic restoration. Handoff announced in PR #5. Request independent review from Claude, including path races, manifests, log privileges and compatibility. Do not merge automatically.
