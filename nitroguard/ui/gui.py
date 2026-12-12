@@ -289,6 +289,7 @@ def main(db=None, notify=True):
     detail=body_label(c4,"Selecione um alerta para ver os detalhes.")
     rows_cache=[]
     verified=False
+    health_level=None
     def mark(value):
         sel=lst.curselection()
         if sel and sel[0]<len(rows_cache):
@@ -368,16 +369,19 @@ def main(db=None, notify=True):
         if not lst.curselection():
             detail.config(text="Selecione um alerta para ver os detalhes.")
         alert_metric.config(text=str(len(rows_cache)))
-        text,fg,bg=b.alert_status(summary_level(rows_cache),verified)
+        pending_level=summary_level(rows_cache)
+        current_level=max((pending_level,health_level or INFO),key=lambda lv:RANK[lv])
+        text,fg,bg=b.alert_status(current_level,verified)
         status.config(text=text,fg=fg,bg=bg)
         header_status.config(text=text,fg=fg,bg=bg)
     def pump():
-        nonlocal verified
+        nonlocal verified, health_level
         try:
             while True:
                 kind,data=ctl.events.get_nowait()
                 if kind=="health":
                     verified=bool(data.get("defender_usable"))
+                    health_level=data.get("overall") if data.get("overall") in RANK else UNAVAILABLE
                     health_metric.config(text="Consultada" if verified else "Atenção / N/D",fg=b.GREEN if verified else b.DANGER)
                     lines=[a.line() for a in data["alerts"]] or ["Nenhum problema encontrado nas proteções verificadas."]
                     health_txt.config(text="\n".join(lines[:6]))
@@ -396,7 +400,12 @@ def main(db=None, notify=True):
                     watch_btn.config(text="Iniciar monitor")
                 elif kind=="error":
                     messagebox.showerror("NitroGameGuard",data)
-                    if not ctl.watching:
+                    if str(data).startswith("health:"):
+                        verified=False
+                        health_level=UNAVAILABLE
+                        health_metric.config(text="N/D / erro",fg=b.DANGER)
+                        health_txt.config(text="Consulta indisponível. Tente novamente.")
+                    if str(data).startswith("watch:"):
                         watch_metric.config(text="Parado / erro",fg=b.DANGER)
                         watch_btn.config(text="Iniciar monitor")
                 refresh_alerts()
@@ -409,6 +418,17 @@ def main(db=None, notify=True):
     def close():
         ctl.stop_watch()
         root.destroy()
+    def wheel(event):
+        if isinstance(event.widget,tk.Listbox):
+            return
+        delta=getattr(event,"delta",0)
+        direction=-1 if getattr(event,"num",None)==4 or delta>0 else 1
+        if delta or getattr(event,"num",None) in (4,5):
+            canvas.yview_scroll(direction,"units")
+            return "break"
+    root.bind("<MouseWheel>",wheel,add="+")
+    root.bind("<Button-4>",wheel,add="+")
+    root.bind("<Button-5>",wheel,add="+")
     root.protocol("WM_DELETE_WINDOW",close)
     refresh_alerts()
     root.after(300,pump)
