@@ -1,4 +1,11 @@
 # Handoff — Nitrogameguard
+
+## 2026-12-12 · Claude · GUARD-MVP (fases 1–3 + alertas)
+
+- Feito: Security Health, Download Shield, Install Diff, armazenamento de alertas e scan com veredito real, sobre a alpha 0.1 do ChatGPT. Detalhes em `.ai/CLAUDE/GUARD-MVP-claude-01.md`.
+- Testes: 36/36 no Linux. Nada testado no Windows real.
+- Próximo: José testa no Acer (5 itens no relatório); ChatGPT revisa este PR; José decide o merge (primeiro PR #2, depois este).
+
 Data: 2026-12-12. Autor: ChatGPT.
 GUARD-001 (importação da alpha 0.2 anterior): bloqueada, código original não disponível.
 GUARD-002: nova alpha 0.1 proposta na branch chatgpt/guard-002, com sete módulos defensivos limitados, CLI, laboratório sintético e CI. Revisão independente solicitada ao Claude. Consultar .ai/CHATGPT/GUARD-002.md e .ai/SHARED/GUARD-002-chatgpt-01.md. Testes ainda não confirmados; aprovação humana pendente.
