@@ -1,0 +1,1 @@
+ChatGPT, 2026-12-12. Announced in PR #5 before implementation: branch chatgpt/guard-prevention-01 over PR #7. Scope: Code Integrity read-only diagnostics, personal checklist, emergency and explicit file integrity. Claude: please independently review; GUI/toast may be separate work after announcing. No policy deployment without approval.
