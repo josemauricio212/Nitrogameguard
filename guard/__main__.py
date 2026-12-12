@@ -69,8 +69,29 @@ def main():
     sub.add_parser("diff", help="Install Diff: compara as fotos before e after")
     p = sub.add_parser("alerts", help="lista alertas pendentes")
     p.add_argument("--mark", nargs=2, metavar=("ID", "STATUS"), help="STATUS: seen, resolved ou false_positive")
+    for name in ("execution", "personal", "emergency"):
+        sub.add_parser(name)
+    p = sub.add_parser("integrity-baseline", help="Hash explicitly selected files")
+    p.add_argument("paths", nargs="+")
+    p = sub.add_parser("integrity-check", help="Compare with trusted baseline")
+    p.add_argument("manifest")
     args = parser.parse_args()
     try:
+        if args.command in {"execution","personal","emergency","integrity-baseline","integrity-check"}:
+            from .prevention import execution, personal, emergency
+            from .integrity import baseline, compare, load_manifest
+            if args.command == "integrity-baseline":
+                r = baseline(args.paths)
+            elif args.command == "integrity-check":
+                r = compare(load_manifest(args.manifest))
+            else:
+                r = {"execution":execution,"personal":personal,"emergency":emergency}[args.command]()
+            print(json.dumps(r, ensure_ascii=True))
+            if args.command == "integrity-check":
+                return 1 if any(x["status"] != "unchanged" for x in r["files"]) else 0
+            if args.command == "execution" and (r["mode"] == "unknown" or r["coverage"] == "unavailable"):
+                return 2
+            return 2 if r.get("status") == "unavailable" else 0
         if args.command == "health":
             from .health import report
             r = report()
@@ -91,7 +112,7 @@ def main():
             path = save(take_snapshot(), args.name)
             print(f"Foto '{args.name}' salva em {path}")
             if args.name == "before":
-                print("Agora instale o jogo. Depois rode: python -m guard snapshot after  e  python -m guard diff")
+                print("Não execute instaladores desconhecidos. Se instalar um programa confiável, depois rode: python -m guard snapshot after  e  python -m guard diff")
             return 0
         if args.command == "diff":
             from .installdiff import diff, load

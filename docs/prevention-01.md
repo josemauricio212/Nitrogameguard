@@ -1,0 +1,4 @@
+# GUARD-PREVENTION-01
+CLI: python -m guard execution, personal, emergency.
+Integrity: python -m guard integrity-baseline "C:\Test\example.txt" (capture JSON in a trusted separate location); python -m guard integrity-check "C:\Test\baseline.json". Only explicitly selected files. Manifest includes local paths; keep private and never use untrusted manifests. Not authenticated, not a backup, not continuous monitoring. Race conditions remain; not a security boundary.
+Execution reads current native policy status and counts events 3076/3077 for last hour, limited to 200. No policy deployment or execution interception. Personal and emergency are diagnostics/guidance only. No credentials collected. No automatic policy changes. Reference: https://learn.microsoft.com/en-us/windows/security/application-security/application-control/windows-defender-application-control/operations/event-id-explanations
