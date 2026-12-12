@@ -10,6 +10,7 @@ import sqlite3
 import threading
 import time
 import uuid
+import hashlib
 from dataclasses import asdict
 from pathlib import Path
 from nitroguard.core.alerts import Alert, ATTENTION
@@ -30,7 +31,7 @@ def incomplete(name, code="download_pipeline_incomplete"):
 def static_review(path):
     p=checked_file(path)
     findings=antibodies.inspect(p)
-    return {"file":p.name,"verdict":"inconclusive",
+    return {"file":p.name,"verdict":"static_only",
             "alerts":antibodies.to_alerts(findings,p.name)}
 
 def alert_key(a):
@@ -51,6 +52,7 @@ class QueuedWatcher:
           CREATE TABLE IF NOT EXISTS jobs(
             rel TEXT PRIMARY KEY, id TEXT UNIQUE, size INTEGER, mtime INTEGER,
             phase TEXT, quick_codes TEXT DEFAULT '[]');
+          CREATE TABLE IF NOT EXISTS native_seen(key TEXT PRIMARY KEY, observed REAL NOT NULL);
           CREATE TABLE IF NOT EXISTS outbox(
             seq INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT);
         """)
@@ -117,19 +119,40 @@ class QueuedWatcher:
         if stale:
             # Keep positive detections as historical evidence, never clear a newer file.
             alerts=[a for a in alerts if a.code!="download_checked"]
-            alerts.append(incomplete(name,"download_observation_changed"))
             if verdict!="threat_detected":
+                alerts.append(incomplete(name,"download_observation_changed"))
                 verdict="inconclusive"
         if phase=="deep":
             # A critical static rule can also be emitted by the deep inspector.
             # Preserve a distinct native detection; drop exact duplicate heuristic codes.
             alerts=[a for a in alerts if alert_key(a) not in codes or a.code=="download_threat"]
+        # Repeated native DetectionID is historical evidence, not clearance.
+        # Never suppress without a stable native ID.
+        repeated_native=False
+        if phase=="deep" and verdict=="threat_detected":
+            keys=set()
+            for value in result.get("detection_ids",[]) or []:
+                try:
+                    ident=uuid.UUID(value)
+                    if ident.int:
+                        keys.add(hashlib.sha256((os.path.normcase(rel)+"|"+str(ident)).encode("utf-8")).hexdigest())
+                except (ValueError,TypeError,AttributeError):
+                    continue
+            now=time.time()
+            self.db.execute("DELETE FROM native_seen WHERE observed<?",(now-86400,))
+            if keys:
+                repeated_native=all(self.db.execute("SELECT 1 FROM native_seen WHERE key=?",(k,)).fetchone() for k in keys)
+                for key in keys:
+                    self.db.execute("INSERT OR REPLACE INTO native_seen VALUES(?,?)",(key,now))
+                self.db.execute("DELETE FROM native_seen WHERE key IN (SELECT key FROM native_seen ORDER BY observed DESC LIMIT -1 OFFSET 10000)")
+            if repeated_native:
+                alerts=[a for a in alerts if a.code!="download_threat"]
         unique={}
         for a in alerts:
             unique[(a.code,a.subject)]=a
         alerts=list(unique.values())
         report={"file":name,"job_id":job["id"],"stage":phase,"verdict":verdict,
-                "observation_changed":stale,"analysis_failed":bool(result.get("analysis_failed")),
+                "native_detection_repeated":repeated_native,"observation_changed":stale,"analysis_failed":bool(result.get("analysis_failed")),
                 "alerts":[asdict(a) for a in alerts]}
         self.db.execute("INSERT INTO outbox(payload) VALUES(?)",(json.dumps(report,ensure_ascii=True),))
         if row:
@@ -189,7 +212,6 @@ class QueuedWatcher:
                 rel=row["rel"]
                 # Skip changing files, not the rest of the queue.
                 if rel in current and (is_partial(rel,names) or current[rel]!=(row["size"],row["mtime"])):
-                    self.coverage_incomplete=True
                     continue
                 self._submit(row,phase)
                 break
