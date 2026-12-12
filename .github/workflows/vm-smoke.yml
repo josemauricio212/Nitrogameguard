@@ -19,13 +19,15 @@ jobs:
           foreach ($x in @((Get-MpPreference).ExclusionPath)) { if ($x) { Remove-MpPreference -ExclusionPath $x } }
           Start-Sleep 5
           Get-MpComputerStatus | Select RealTimeProtectionEnabled,AntivirusEnabled,AMRunningMode
+      - run: python tools/vm_hydra_sim.py
       - run: python tools/vm_compare_monitors.py
       - if: always()
-        run: Get-Content compare-report.md -Raw -Encoding utf8 >> $env:GITHUB_STEP_SUMMARY
+        run: Get-Content hydra-report.md,compare-report.md -Raw -Encoding utf8 >> $env:GITHUB_STEP_SUMMARY
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vm-report
           path: |
+            hydra-report.md
             compare-report.md
             gui.png
