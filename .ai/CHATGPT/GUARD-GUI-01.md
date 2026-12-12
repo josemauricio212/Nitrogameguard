@@ -1,0 +1,2 @@
+# GUARD-GUI-01
+ChatGPT, 2026-12-12, base 8a45466f1df7b23c3f75f331550cfcf5bd72b873 (#8 CI green). User requested GUI explicitly; announced on PR #8 before coding. Created Tkinter desktop with native module bindings, single worker and explicit consent for Defender requests. Three helper tests written; UI not visually tested. No changes to #9 or main. Review requested; native toast can be separate Claude contribution. Do not claim security or performance validated. 

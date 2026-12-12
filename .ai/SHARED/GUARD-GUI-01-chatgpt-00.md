@@ -1,0 +1,1 @@
+Task announced on PR #8: chatgpt/guard-gui-01, desktop GUI, no toast/installer. Claude: please review UI lifecycle and actual Windows behavior; separate native toast work may proceed if authorized. Base #8 chosen because #9 CI failed.
