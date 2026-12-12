@@ -185,5 +185,9 @@ log("```\n" + r.stdout[:2500] + "\n```")
 ps(r"Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'GameUpdaterSim' -EA SilentlyContinue; Unregister-ScheduledTask -TaskName 'GameHelperSim' -Confirm:$false -EA SilentlyContinue; Remove-Item -Recurse -Force \"$env:APPDATA\GameHelperSim\" -EA SilentlyContinue")
 log("(chave, tarefa e helper removidos)")
 
-log("\n## Saída bruta do vigia (resumida)\n```\n" + out[:6000] + "\n```")
+log("\n## Pasta de downloads no fim\n```\n" + ps(f"Get-ChildItem -LiteralPath '{dl}' | Select Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 200") + "\n```")
+log("\n## Detecções do Defender\n```\n" + ps("Get-MpThreatDetection | Select InitialDetectionTime,@{n='R';e={$_.Resources -join ' | '}} | Format-List | Out-String -Width 300") + "\n```")
+import re as _re
+log("\n## Arquivos na saída do vigia, em ordem\n" + ", ".join(_re.findall(r'"arquivo": "([^"]+)"', out)))
+log("\n## Fim da saída bruta do vigia\n```\n" + out[-4000:] + "\n```")
 Path("hydra-report.md").write_text("\n".join(LOG), encoding="utf-8")
