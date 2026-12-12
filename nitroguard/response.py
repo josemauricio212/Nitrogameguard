@@ -12,7 +12,8 @@ def identity_review(events_fn=read_events,posture_fn=posture):
     signals=[]
     if available:
         signals=[a["signal"] for a in analyze(r["events"],set()) if a["signal"] in
-                 {"lsass_memory_read_access_review","browser_process_access_review"}]
+                 {"lsass_memory_read_access_review","browser_process_access_review",
+                  "developer_process_access_review","messenger_process_access_review"}]
     return {"native_protections":posture_fn(),
             "event_coverage":"incomplete" if not available or r.get("possibly_truncated") is not False else "sampled_configuration_unverified",
             "account_signals":signals,"account_theft_prevented":False,
