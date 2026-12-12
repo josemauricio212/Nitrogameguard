@@ -1,0 +1,4 @@
+# GUARD-INTEGRATED-02 · ChatGPT · 2026-12-12
+Base Claude structure-01 @ 61d86f38eb29fe9e6ab253f68c9d39703c4d71b1. Authorized by José to implement remaining components. Separate branch, no merge.
+Added read-only redacted persistence inventory, bounded metadata-only mass-change detector, foreground agent, shared SQLite history adapter, port of PR #13 (readiness, backup, preflight, tests), unsigned source build/install, hardware procedure and tests. No secrets collected or native policy changes.
+Review: provider errors, event coverage, symlink/race limitations, hash authenticity, notification behavior, and cross-layer dependencies. Agent is not native Windows service or continuous protection; folder sampling is nonrecursive; installation not signed; GUI integration and physical hardware tests remain incomplete. Unit tests added; CI pending until observed.
