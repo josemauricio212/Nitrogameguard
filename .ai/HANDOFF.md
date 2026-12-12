@@ -1,5 +1,10 @@
 # Handoff — Nitrogameguard
 
+## 2026-12-12 · ChatGPT · GUARD-INTEGRATED-02
+
+- Implemented experimental persistence and mass-change observation, shared history, foreground agent, migrated PR #13, source build/install and hardware checklist. See `.ai/CHATGPT/GUARD-INTEGRATED-02.md`.
+- No confirmed test execution yet. Claude reviews; José validates hardware and approves merges.
+
 ## 2026-12-12 · Claude · STRUCT-01
 
 - Feito: `guard/` virou `nitroguard/` em camadas, com `contracts/` e `docs/ARCHITECTURE.md`, sem mudança de comportamento. Detalhes em `.ai/CLAUDE/STRUCT-01-claude-01.md`.
