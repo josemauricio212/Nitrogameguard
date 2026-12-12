@@ -155,8 +155,8 @@ def main(db=None, notify=True):
     ctl = GuardController(db=db, notify=notify)
     root = tk.Tk()
     root.title("NitroGameGuard")
-    root.geometry(f"1080x{min(760, max(600, root.winfo_screenheight()-90))}")
-    root.minsize(780, 580)
+    root.geometry(f"{min(1200, max(900, root.winfo_screenwidth()-80))}x{min(780, max(600, root.winfo_screenheight()-90))}")
+    root.minsize(900, 580)
     root.configure(bg=b.BG)
     family = b.FONT if b.FONT in tkfont.families(root) else b.FALLBACK
     if family not in tkfont.families(root):
@@ -191,11 +191,17 @@ def main(db=None, notify=True):
     word.pack(side="left")
     label(word,"NitroGameGuard",20,bold=True).pack(anchor="w")
     label(word,"SEGURANÇA COMPLEMENTAR",9,b.MUTED).pack(anchor="w")
-    label(header,"ALPHA  /  LOCAL",9,b.MUTED,bold=True).pack(side="right",padx=24)
+    header_status=label(header,"Estado não verificado",10,b.MUTED,b.BG,bold=True)
+    header_status.pack(side="right",padx=20,ipadx=10,ipady=6)
 
     # Scrollable body retains every control on smaller screens.
     outer=tk.Frame(root,bg=b.BG)
     outer.pack(fill="both",expand=True)
+    sidebar=tk.Frame(outer,bg=b.WHITE,width=190,highlightthickness=1,highlightbackground=b.BORDER)
+    sidebar.pack(side="left",fill="y")
+    sidebar.pack_propagate(False)
+    label(sidebar,"ESPAÇO DE TRABALHO",9,b.MUTED,bold=True).pack(anchor="w",padx=14,pady=(24,12))
+    nav_buttons={}
     canvas=tk.Canvas(outer,bg=b.BG,highlightthickness=0)
     scroll=tk.Scrollbar(outer,orient="vertical",command=canvas.yview)
     canvas.configure(yscrollcommand=scroll.set)
@@ -207,8 +213,11 @@ def main(db=None, notify=True):
     canvas.bind("<Configure>",lambda e:canvas.itemconfigure(window,width=e.width))
     intro=tk.Frame(page,bg=b.BG)
     intro.pack(fill="x",padx=20,pady=(18,12))
-    label(intro,"Visão geral",23,bg=b.BG,bold=True).pack(anchor="w")
-    label(intro,"Acompanhe a proteção do Windows e as atividades observadas.",10,b.MUTED,b.BG).pack(anchor="w")
+    heading=label(intro,"Visão geral",25,bg=b.BG,bold=True)
+    heading.pack(anchor="w")
+    subtitle=label(intro,"Acompanhe a proteção do Windows e as atividades observadas.",10,b.MUTED,b.BG,wrap=520)
+    subtitle.pack(anchor="w")
+    intro.bind("<Configure>",lambda e:subtitle.config(wraplength=max(180,e.width-10)))
     metrics=tk.Frame(page,bg=b.BG)
     metrics.pack(fill="x",padx=20,pady=(0,12))
     def metric(title,initial,col):
@@ -216,7 +225,7 @@ def main(db=None, notify=True):
         m.grid(row=0,column=col,sticky="nsew",padx=(0,8) if col<2 else 0)
         metrics.columnconfigure(col,weight=1,uniform="metrics")
         label(m,title,10,b.MUTED).pack(anchor="w",padx=12,pady=(10,3))
-        v=label(m,initial,13,bold=True,wrap=190)
+        v=label(m,initial,15,bold=True,wrap=145)
         v.pack(anchor="w",padx=12,pady=(0,12))
         return v
     health_metric=metric("Proteção Windows","Não verificada",0)
@@ -301,6 +310,48 @@ def main(db=None, notify=True):
     button(c5,"Ver orientações",lambda:messagebox.showwarning("Centro de emergência","\n\n".join(f"{i}. {s}" for i,s in enumerate(ctl.emergency_steps(),1)))).pack(anchor="w",padx=16,pady=(0,12))
     footer=label(page,"Complemento do Defender. Ausência de detecção não comprova segurança. Não bloqueia nem apaga arquivos.",9,b.MUTED,b.BG,wrap=720)
     footer.pack(fill="x",padx=20,pady=(0,16))
+    page.bind("<Configure>",lambda e:footer.config(wraplength=max(180,e.width-40)),add="+")
+    pages={
+        "Visão geral":("Acompanhe a proteção do Windows e as atividades observadas.",None),
+        "Proteção":("Verifique a cobertura das proteções nativas.",c1),
+        "Downloads":("Selecione uma pasta e acompanhe arquivos observados.",c2),
+        "Instalações":("Compare o sistema antes e depois de instalações legítimas.",c3),
+        "Alertas":("Revise evidências e ações recomendadas.",c4),
+        "Emergência":("Consulte orientações de resposta a incidentes.",c5),
+    }
+    def navigate(name):
+        heading.config(text=name)
+        subtitle.config(text=pages[name][0])
+        for key,nav in nav_buttons.items():
+            active=key==name
+            nav.config(bg=b.MINT if active else b.WHITE,fg=b.GREEN if active else b.INK,
+                       font=(family,10,"bold" if active else "normal"))
+        for panel in (c1,c2,c3,c4,c5):
+            panel.pack_forget()
+        left.grid_forget()
+        right.grid_forget()
+        metrics.pack_forget()
+        focus=pages[name][1]
+        if focus is None:
+            metrics.pack(fill="x",padx=20,pady=(0,12),before=columns)
+            left.grid(row=0,column=0,columnspan=1,sticky="nsew",padx=(0,6))
+            right.grid(row=0,column=1,columnspan=1,sticky="nsew",padx=(6,0))
+            for panel in (c1,c2,c3,c4,c5):
+                panel.pack(fill="x",pady=(0,12))
+        else:
+            focus.master.grid(row=0,column=0,columnspan=2,sticky="nsew",padx=0)
+            focus.pack(fill="x",pady=(0,12))
+        canvas.yview_moveto(0)
+    for name in pages:
+        nav=tk.Button(sidebar,text=name,command=lambda n=name:navigate(n),anchor="w",
+                      bg=b.WHITE,fg=b.INK,activebackground=b.MINT,activeforeground=b.GREEN,
+                      relief="flat",bd=0,padx=12,pady=10,font=(family,10),
+                      highlightthickness=1,highlightbackground=b.WHITE,highlightcolor=b.GREEN,
+                      cursor="hand2")
+        nav.pack(fill="x",padx=10,pady=2)
+        nav_buttons[name]=nav
+    label(sidebar,"ALPHA / LOCAL",9,b.MUTED,bold=True).pack(side="bottom",anchor="w",padx=14,pady=18)
+    navigate("Visão geral")
 
     def refresh_alerts():
         nonlocal rows_cache
@@ -319,6 +370,7 @@ def main(db=None, notify=True):
         alert_metric.config(text=str(len(rows_cache)))
         text,fg,bg=b.alert_status(summary_level(rows_cache),verified)
         status.config(text=text,fg=fg,bg=bg)
+        header_status.config(text=text,fg=fg,bg=bg)
     def pump():
         nonlocal verified
         try:
