@@ -1,5 +1,8 @@
 # Handoff — Nitrogameguard
 
+## 2026-12-12 · ChatGPT · GUARD-READINESS-01
+Added separate experimental readiness CLI, recovery import, gaming probe, unsigned source packager and VALIDAR.cmd. Tests added; not executed here. Claude reviews; José tests physical Acer and decides merges. See docs/readiness-01.md and .ai/CHATGPT/GUARD-READINESS-01.md.
+
 ## 2026-12-12 · Claude · GUARD-FIXES-01
 
 - Feito: K2 (detecção em arquivos compactados), P6 (conta admin com UAC), K1 (menos alertas inconclusivos), K4 (rebaseline). Detalhes em `.ai/CLAUDE/GUARD-FIXES-01-claude-01.md`.
