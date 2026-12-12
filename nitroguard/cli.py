@@ -28,7 +28,7 @@ def _emit(alerts, store, as_json, extra=None, notifier=None):
         if notifier is not None:
             notifier.notify(alert_id, a, is_new)
     if as_json:
-        print(json.dumps(_jsonable({**(extra or {}), "alerts": alerts}), ensure_ascii=False, indent=2))
+        print(json.dumps(_jsonable({**(extra or {}), "alerts": alerts}), ensure_ascii=False, indent=2), flush=True)
         return
     if extra:
         for k, v in extra.items():

@@ -22,7 +22,7 @@ home = Path(os.environ["USERPROFILE"])
 dl = home / "Downloads" / "Hydra"
 shutil.rmtree(dl, ignore_errors=True); dl.mkdir(parents=True)
 db = str(Path(tempfile.gettempdir()) / "ngg-hydra.db")
-env = dict(os.environ, PYTHONIOENCODING="utf-8")
+env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
 base = [PY, "-m", "nitroguard", "--json", "--no-notify", "--db", db]
 sysexe = Path(os.environ["SystemRoot"]) / "System32"
 
@@ -119,14 +119,22 @@ while True:
 by_file = {}
 for r in reports:
     by_file.setdefault(r.get("arquivo"), []).append(r)
+sys.path.insert(0, os.getcwd())
+from nitroguard.core.alerts import AlertStore
+store = AlertStore(db)
+db_alerts = {}
+for _id, a, _rep in store.pending(minimum="info"):
+    db_alerts.setdefault(a.get("subject"), []).append(a)
+store.close()
+log(f"\n(saída do vigia: {len(reports)} relatórios; banco de alertas: {sum(map(len, db_alerts.values()))} alertas)")
 order = {"critical": 0, "unavailable": 0, "high": 1, "attention": 2, "info": 3}
 label = {"critical": "CRÍTICO", "unavailable": "SEM PROTEÇÃO", "high": "ALTO", "attention": "ATENÇÃO", "info": "INFO"}
 log("\n# Resultado\n\n| Cena | Arquivo | Esperado | O que o NitroGameGuard disse |\n|---|---|---|---|")
 for title, name, expected in ROWS:
     rs = by_file.get(name, [])
-    alerts = [a for r in rs for a in r.get("alerts", [])]
+    alerts = [a for r in rs for a in r.get("alerts", [])] or db_alerts.get(name, [])
     alerts.sort(key=lambda a: order.get(a["level"], 9))
-    got = "; ".join(f"{label[a['level']]}: {a['title']}" for a in alerts[:3]) or ("(sem alerta)" if rs else "NÃO ANALISADO")
+    got = "; ".join(f"{label[a['level']]}: {a['title']}" for a in alerts[:3]) or ("(sem alerta)" if rs else "sem registro")
     verdict = rs[0].get("veredito") if rs else "-"
     log(f"| {title.split('.')[0]} | {name} | {expected} | **{got}** (veredito: {verdict}) |")
 partial = by_file.get("Jogo-Grande.zip")
@@ -141,11 +149,17 @@ if samples:
 log("\n## 10. Instalação de um jogo que se instala para iniciar com o Windows")
 r = subprocess.run(base + ["snapshot", "before"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
 log(f"[{t()}] foto 'antes': código {r.returncode}")
-ps(r"New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'GameUpdaterSim' -Value 'notepad.exe' -Force | Out-Null;"
-   r"$a=New-ScheduledTaskAction -Execute 'notepad.exe'; $tr=New-ScheduledTaskTrigger -AtLogOn; Register-ScheduledTask -TaskName 'GameHelperSim' -Action $a -Trigger $tr -Force | Out-Null;"
-   r"New-Item -ItemType Directory -Force \"$env:APPDATA\GameHelperSim\" | Out-Null; Copy-Item \"$env:SystemRoot\System32\where.exe\" \"$env:APPDATA\GameHelperSim\helper.exe\"")
+install_ps = (
+    "New-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'GameUpdaterSim' -Value 'notepad.exe' -PropertyType String -Force | Out-Null; "
+    "$a = New-ScheduledTaskAction -Execute 'notepad.exe'; $tr = New-ScheduledTaskTrigger -AtLogOn; "
+    "Register-ScheduledTask -TaskName 'GameHelperSim' -Action $a -Trigger $tr -Force | Out-Null; "
+    "$d = Join-Path $env:APPDATA 'GameHelperSim'; New-Item -ItemType Directory -Force -Path $d | Out-Null; "
+    "Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\\where.exe') -Destination (Join-Path $d 'helper.exe'); "
+    "'run=' + (Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').GameUpdaterSim + ' helper=' + (Test-Path (Join-Path $d 'helper.exe'))")
+log("verificação do 'instalador': " + ps(install_ps))
 log(f"[{t()}] 'instalador' criou: chave Run, tarefa agendada e helper.exe em AppData")
-subprocess.run(base + ["snapshot", "after"], capture_output=True, env=env)
+ra = subprocess.run(base + ["snapshot", "after"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+log(f"foto 'depois': código {ra.returncode} {ra.stderr[-300:]}")
 r = subprocess.run(base + ["diff"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
 try:
     d = json.loads(r.stdout[r.stdout.find("{"):])
@@ -153,6 +167,7 @@ try:
         log(f"- {label.get(a['level'], a['level'])}: {a['title']} — {a.get('subject','')}")
 except ValueError:
     log("```\n" + r.stdout[:3000] + "\n```")
+log("```\n" + r.stdout[:2500] + "\n```")
 ps(r"Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'GameUpdaterSim' -EA SilentlyContinue; Unregister-ScheduledTask -TaskName 'GameHelperSim' -Confirm:$false -EA SilentlyContinue; Remove-Item -Recurse -Force \"$env:APPDATA\GameHelperSim\" -EA SilentlyContinue")
 log("(chave, tarefa e helper removidos)")
 
