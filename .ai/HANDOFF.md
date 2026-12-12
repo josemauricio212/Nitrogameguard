@@ -1,5 +1,11 @@
 # Handoff — Nitrogameguard
 
+## 2026-12-12 · Claude · VM-HYDRA-01
+
+- Feito: simulação de downloads pelo Hydra numa VM Windows. 10/10 cenas corretas, ~21 MB de RAM. Corrigido o alerta crítico duplicado. Relatório em `.ai/CLAUDE/VM-HYDRA-01-claude-01.md`.
+- Próximo: repetir no Acer do José com conta padrão.
+
+
 ## 2026-12-12 · Claude · ANTIBODIES-01
 
 - Feito: anticorpos estáticos (zip, RAR5, lnk, PE, scripts, nomes) no Download Shield, com o catálogo `docs/ANTICORPOS.md`. Relatório em `.ai/CLAUDE/ANTIBODIES-01-claude-01.md`.
