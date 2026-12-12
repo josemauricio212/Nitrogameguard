@@ -1,13 +1,51 @@
 import argparse
 import json
+import sys
+from dataclasses import asdict
+from .alerts import Alert, AlertStore, LABEL
 from .engine import fingerprint, scan
 from .lab import simulate
 from .monitor import watch
 from .network import load_indicators
 from .quarantine import hold
 
+
+def _jsonable(obj):
+    if isinstance(obj, Alert):
+        return asdict(obj)
+    if isinstance(obj, dict):
+        return {k: _jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_jsonable(v) for v in obj]
+    return obj
+
+
+def _emit(alerts, store, as_json, extra=None):
+    """Record every alert before showing it, then print."""
+    for a in alerts:
+        store.record(a)
+    if as_json:
+        print(json.dumps(_jsonable({**(extra or {}), "alerts": alerts}), ensure_ascii=False, indent=2))
+        return
+    if extra:
+        for k, v in extra.items():
+            print(f"{k}: {v}")
+    if not alerts:
+        print("[OK] Nenhum alerta. Isso não garante que está tudo seguro.")
+    for a in alerts:
+        print(a.line())
+        print(f"    O que houve: {a.what}")
+        print(f"    Por que importa: {a.why}")
+
+
 def main():
+    try:
+        sys.stdout.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
     parser = argparse.ArgumentParser(description="Experimental NitroGameGuard; not an antivirus replacement")
+    parser.add_argument("--json", action="store_true", help="saída em JSON")
+    parser.add_argument("--db", help="caminho do banco de alertas (padrão: %%LOCALAPPDATA%%\\NitroGameGuard)")
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("inspect", "scan", "hold"):
         p = sub.add_parser(name)
@@ -19,8 +57,57 @@ def main():
     p.add_argument("--cycles", type=int, default=1, choices=range(1, 121), metavar="1..120")
     p.add_argument("--ioc-file")
     sub.add_parser("lab")
+    sub.add_parser("health", help="Security Health: estado das proteções do Windows (somente leitura)")
+    p = sub.add_parser("watch-downloads", help="Download Shield: vigia uma pasta e verifica cada download concluído")
+    p.add_argument("folder")
+    p.add_argument("--interval", type=int, default=5, choices=range(2, 301), metavar="2..300")
+    p.add_argument("--cycles", type=int, help="número de verificações (padrão: contínuo)")
+    p.add_argument("--no-defender", action="store_true", help="não pedir verificação ao Defender")
+    p.add_argument("--scan-existing", action="store_true", help="verificar também arquivos que já estavam na pasta")
+    p = sub.add_parser("snapshot", help="Install Diff: foto do sistema antes/depois de instalar")
+    p.add_argument("name", choices=["before", "after"])
+    sub.add_parser("diff", help="Install Diff: compara as fotos before e after")
+    p = sub.add_parser("alerts", help="lista alertas pendentes")
+    p.add_argument("--mark", nargs=2, metavar=("ID", "STATUS"), help="STATUS: seen, resolved ou false_positive")
     args = parser.parse_args()
     try:
+        if args.command == "health":
+            from .health import report
+            r = report()
+            with _closing(AlertStore(args.db)) as store:
+                _emit(r["alerts"], store, args.json, {"geral": LABEL[r["overall"]], "defender_utilizavel": r["defender_usable"]})
+            return 2 if not r["defender_usable"] else 0
+        if args.command == "watch-downloads":
+            from .downloads import analyze_download, watch as watch_downloads
+            analyzer = (lambda p: analyze_download(p, use_defender=False)) if args.no_defender else analyze_download
+            with _closing(AlertStore(args.db)) as store:
+                for r in watch_downloads(args.folder, args.interval, args.cycles, analyzer=analyzer,
+                                         scan_existing=args.scan_existing):
+                    _emit(r["alerts"], store, args.json, {"arquivo": r["file"], "veredito": r["verdict"]})
+            return 0
+        if args.command == "snapshot":
+            from .installdiff import save, take_snapshot
+            path = save(take_snapshot(), args.name)
+            print(f"Foto '{args.name}' salva em {path}")
+            if args.name == "before":
+                print("Agora instale o jogo. Depois rode: python -m guard snapshot after  e  python -m guard diff")
+            return 0
+        if args.command == "diff":
+            from .installdiff import diff, load
+            with _closing(AlertStore(args.db)) as store:
+                alerts = diff(load("before"), load("after"))
+                _emit(alerts, store, args.json)
+            return 1 if any(a.level in {"critical", "unavailable"} for a in alerts) else 0
+        if args.command == "alerts":
+            with _closing(AlertStore(args.db)) as store:
+                if args.mark:
+                    store.mark(int(args.mark[0]), args.mark[1])
+                    print("ok")
+                    return 0
+                for i, payload, repeats in store.pending(minimum="info"):
+                    extra = f" (repetiu {repeats}x)" if repeats else ""
+                    print(f"#{i} [{LABEL[payload['level']]}] {payload['title']}{extra}: {payload['action']}")
+            return 0
         if args.command == "monitor":
             for report in watch(load_indicators(args.ioc_file), args.game_mode, args.cycles):
                 print(json.dumps(report, ensure_ascii=True), flush=True)
@@ -35,11 +122,27 @@ def main():
             report = hold(args.path, args.confirm)
         else:
             report = simulate()
-        print(json.dumps(report, ensure_ascii=True, indent=2))
+        print(json.dumps(report, ensure_ascii=False, indent=2))
         return 2 if report.get("defender") == "unavailable" else 0
-    except (OSError, ValueError, KeyError) as exc:
-        print(json.dumps({"status": "error", "type": type(exc).__name__}))
+    except FileNotFoundError as exc:
+        print(json.dumps({"status": "error", "type": "FileNotFoundError", "detail": str(exc)}, ensure_ascii=False))
         return 2
+    except (OSError, ValueError, KeyError) as exc:
+        print(json.dumps({"status": "error", "type": type(exc).__name__, "detail": str(exc)}, ensure_ascii=False))
+        return 2
+
+
+class _closing:
+    def __init__(self, store):
+        self.store = store
+
+    def __enter__(self):
+        return self.store
+
+    def __exit__(self, *exc):
+        self.store.close()
+        return False
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

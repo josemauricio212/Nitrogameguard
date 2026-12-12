@@ -12,6 +12,15 @@ Complemento experimental do Microsoft Defender para Windows 11. Python 3.11+; se
 - `python -m guard lab` — dados fictícios, sem iniciar processos ou abrir conexões.
 - `python -m unittest discover -s tests -v` — testes unitários.
 
+### Fluxo recomendado (MVP, sem administrador)
+
+1. `python -m guard health` — **Security Health**: estado do Defender (modo ativo/passivo, tempo real, proteção contra adulteração, idade das assinaturas), firewall, proteção contra ransomware e Smart App Control. Somente leitura.
+2. `python -m guard watch-downloads "C:\Users\Demo\Downloads"` — **Download Shield**: vigia a pasta (por exemplo a do Hydra), espera cada download terminar (ignora `.aria2`, `.part`, `.crdownload`), confere hash, origem (Mark of the Web) e assinatura, e pede verificação ao Defender **um arquivo por vez**. Use `--interval`, `--cycles`, `--no-defender` e `--scan-existing` conforme necessário.
+3. Antes de instalar um jogo: `python -m guard snapshot before`. Depois da instalação: `python -m guard snapshot after` e `python -m guard diff` — **Install Diff**: mostra exclusão nova no Defender, proteção desligada, programa novo na inicialização, tarefa agendada ou serviço novo e executáveis novos em AppData/Temp.
+4. `python -m guard alerts` — alertas pendentes; `python -m guard alerts --mark ID seen|resolved|false_positive`.
+
+Resultados possíveis da verificação: `threat_detected`, `no_detection` (só quando o Defender está ativo, em tempo real e atualizado), `inconclusive` e `low_risk_type_not_scanned`. **Nunca "seguro".** Alertas são gravados em `%LOCALAPPDATA%\NitroGameGuard\alerts.db` antes de aparecerem na tela, com níveis CRITICO, ALTO, ATENCAO, INFO e SEM PROTECAO. O GameGuard **avisa**; não bloqueia, não apaga e não altera configurações do Windows.
+
 ## Limites e segurança
 
 Não instala Sysmon automaticamente, não muda firewall/Defender e não coleta linhas de comando, tokens, senhas, cookies ou conteúdo de processos. Alertas são hipóteses; eventos ausentes, permissões insuficientes, truncamento e perda entre amostras podem causar falsos negativos. Sem serviço residente, GUI, reputação online, proteção antitamper ou bloqueio de execução. Operações sobre arquivos podem sofrer corrida TOCTOU; não tratar staging como barreira de segurança. Consumo real no Nitro 8 GB ainda não medido. Não usar com malware real.

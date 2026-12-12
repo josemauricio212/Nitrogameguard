@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import stat
 from pathlib import Path
@@ -37,15 +38,46 @@ def fingerprint(path):
     return {"sha256": h.hexdigest(), "bytes": after.st_size, "flags": flags,
             "verdict": "inconclusive"}
 
+SCAN_PS = r"""
+$s = Get-MpComputerStatus -ErrorAction Stop
+$start = (Get-Date).AddSeconds(-5)
+Start-MpScan -ScanType CustomScan -ScanPath $env:NITRO_SCAN_PATH -ErrorAction Stop
+$p = $env:NITRO_SCAN_PATH.ToLowerInvariant()
+$hits = @(Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object {
+  $_.InitialDetectionTime -ge $start -and (@($_.Resources) | Where-Object { $_ -and $_.ToString().ToLowerInvariant().Contains($p) })
+})
+[ordered]@{
+  AMRunningMode = [string]$s.AMRunningMode
+  AntivirusEnabled = [bool]$s.AntivirusEnabled
+  RealTimeProtectionEnabled = [bool]$s.RealTimeProtectionEnabled
+  AntivirusSignatureAge = [int]$s.AntivirusSignatureAge
+  Detections = $hits.Count
+  ThreatIds = @($hits | ForEach-Object { [long]$_.ThreatID })
+} | ConvertTo-Json -Compress
+"""
+
+
+def interpret_scan(result):
+    """Map the PowerShell result to (defender, verdict, detail). Never returns 'safe'."""
+    from .health import defender_usable
+    if result.get("status") != "ok":
+        return "unavailable", "inconclusive", "Defender indisponível ou sem permissão para verificar."
+    try:
+        data = json.loads(result["output"])
+    except (ValueError, KeyError, TypeError):
+        return "unavailable", "inconclusive", "Resposta inválida do Defender."
+    if not isinstance(data, dict):
+        return "unavailable", "inconclusive", "Resposta inválida do Defender."
+    if isinstance(data.get("Detections"), int) and data["Detections"] > 0:
+        return "scan_completed", "threat_detected", "O Defender detectou ameaça. Veja o Histórico de proteção."
+    if not defender_usable(data):
+        return "scan_completed", "inconclusive", "Defender não está ativo em tempo real ou desatualizado; resultado não confiável."
+    return "scan_completed", "no_detection", "Nenhuma detecção. Isso não garante que o arquivo é seguro."
+
+
 def scan(path):
     p = checked_file(path)
     report = fingerprint(p)
-    result = ps("""
-$s = Get-MpComputerStatus -ErrorAction Stop
-if (-not $s.AntivirusEnabled -or -not $s.RealTimeProtectionEnabled) { throw 'Defender protection unavailable' }
-Start-MpScan -ScanType CustomScan -ScanPath $env:NITRO_SCAN_PATH -ErrorAction Stop
-'Scan requested; inspect Windows Security protection history'
-""", {"NITRO_SCAN_PATH": str(p)}, timeout=300)
-    report["defender"] = result["status"]
-    report["note"] = "No clean verdict. Defender may remediate according to its own policy; inspect Protection History."
+    result = ps(SCAN_PS, {"NITRO_SCAN_PATH": str(p)}, timeout=600)
+    report["defender"], report["verdict"], report["note"] = interpret_scan(result)
     return report
