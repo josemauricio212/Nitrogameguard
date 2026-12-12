@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "project": "Nitrogameguard",
+  "scope": "Segurança de jogos e contas acadêmicas, com Microsoft Defender como motor.",
+  "tasks": [
+    {
+      "id": "GUARD-001",
+      "title": "Importar e auditar a versão Alpha 0.2 quando o código estiver disponível",
+      "status": "blocked",
+      "owner": "chatgpt",
+      "acceptance": [
+        "Importar somente o código-fonte revisado e documentação",
+        "Não incluir malware, jogos, credenciais ou dados pessoais",
+        "Auditar monitoramento, resultados inconclusivos e isolamento de privilégios"
+      ]
+    }
+  ]
+}
