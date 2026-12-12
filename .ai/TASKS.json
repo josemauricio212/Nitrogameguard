@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "project": "Nitrogameguard",
   "scope": "Segurança de jogos e contas acadêmicas, com Microsoft Defender como motor.",
   "tasks": [
@@ -12,6 +12,17 @@
         "Importar somente o código-fonte revisado e documentação",
         "Não incluir malware, jogos, credenciais ou dados pessoais",
         "Auditar monitoramento, resultados inconclusivos e isolamento de privilégios"
+      ]
+    },
+    {
+      "id": "GUARD-002",
+      "title": "Implementar alpha defensiva modular",
+      "status": "review",
+      "owner": "chatgpt",
+      "acceptance": [
+        "Revisão independente Claude",
+        "Testes unitários e validação Windows",
+        "Aprovação humana antes de merge"
       ]
     }
   ]

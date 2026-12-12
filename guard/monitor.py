@@ -1,0 +1,33 @@
+import time
+from .account import account_signal
+from .behavior import behavior_signal
+from .network import network_signal
+from .windows import read_events
+
+def analyze(events, indicators):
+    alerts = []
+    for event in events:
+        for signal in (account_signal(event), behavior_signal(event), network_signal(event, indicators)):
+            if signal:
+                alerts.append({"record": event.get("record"), "signal": signal,
+                               "verdict": "review_required"})
+    return alerts
+
+def watch(indicators, game_mode=False, cycles=1):
+    interval = 60 if game_mode else 15
+    seen = set()
+    for n in range(cycles):
+        result = read_events(seconds=interval + 30, limit=100 if game_mode else 300)
+        if result["status"] != "ok":
+            yield result
+            return
+        rows = result["events"]
+        fresh = [e for e in rows if e.get("record") not in seen]
+        seen.update(e.get("record") for e in rows)
+        if len(seen) > 5000:
+            seen = set(sorted(x for x in seen if isinstance(x, int))[-3000:])
+        yield {"status": "observed", "alerts": analyze(fresh, indicators),
+               "possibly_truncated": result["possibly_truncated"],
+               "note": "No alerts does not mean safe. Sysmon configuration and sampling limit coverage."}
+        if n + 1 < cycles:
+            time.sleep(interval)
