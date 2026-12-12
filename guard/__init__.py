@@ -1,2 +1,1 @@
-"""NitroGameGuard experimental defensive toolkit."""
-__version__ = "0.1.0"
+"""Atalho de compatibilidade: o pacote agora se chama nitroguard."""

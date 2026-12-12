@@ -2,8 +2,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from guard.prevention import execution, personal, emergency
-from guard.integrity import baseline, compare
+from nitroguard.shields.prevention import execution, personal, emergency
+from nitroguard.shields.integrity import baseline, compare
 
 def provider(d):
     return lambda s: {"status":"ok","output":json.dumps(d)}

@@ -3,7 +3,7 @@ import json
 import os
 import stat
 from pathlib import Path
-from .windows import ps
+from nitroguard.windows.powershell import ps
 
 EXECUTABLE = {".exe", ".dll", ".msi", ".bat", ".cmd", ".ps1", ".scr", ".js", ".vbs", ".lnk"}
 
@@ -101,7 +101,7 @@ def count_matches(data, path):
 
 def interpret_scan(result, path=None):
     """Map the PowerShell result to (defender, verdict, detail). Never returns 'safe'."""
-    from .health import defender_usable
+    from nitroguard.windows.health import defender_usable
     if result.get("status") != "ok":
         return "unavailable", "inconclusive", "Defender indisponível ou sem permissão para verificar."
     try:

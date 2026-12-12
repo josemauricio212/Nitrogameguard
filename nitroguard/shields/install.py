@@ -9,8 +9,8 @@ import json
 import os
 import time
 from pathlib import Path
-from .alerts import ATTENTION, CRITICAL, HIGH, INFO, Alert
-from .windows import ps
+from nitroguard.core.alerts import ATTENTION, CRITICAL, HIGH, INFO, Alert
+from nitroguard.windows.powershell import ps
 
 BINARY_EXT = {".exe", ".dll", ".scr", ".com", ".ps1", ".bat", ".cmd", ".vbs", ".js"}
 MAX_BINARIES = 20000
@@ -276,5 +276,5 @@ def diff(before, after):
                 out.append(Alert(level, code, f"Executável novo em {where}", f"Novo arquivo: {Path(p).name}",
                                  "Loaders de malware deixam DLLs e EXEs fora da pasta do jogo.",
                                  "Se não reconhecer, rode 'guard scan' nesse arquivo.", Path(p).name))
-    from .alerts import RANK
+    from nitroguard.core.alerts import RANK
     return sorted(out, key=lambda a: -RANK[a.level])

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nitroguard/contracts/alert.schema.json",
+  "title": "Alert (v1)",
+  "description": "Todo módulo de shields/ entrega alertas neste formato para core.alerts.AlertStore. O alerta é gravado antes de qualquer notificação.",
+  "type": "object",
+  "required": ["level", "code", "title", "what", "why", "action"],
+  "additionalProperties": false,
+  "properties": {
+    "level":   {"enum": ["critical", "high", "attention", "info", "unavailable"]},
+    "code":    {"type": "string", "pattern": "^[a-z0-9_]+$", "description": "Identificador estável; usado na deduplicação de 10 min."},
+    "title":   {"type": "string", "description": "Curto. Sem caminho pessoal completo."},
+    "what":    {"type": "string"},
+    "why":     {"type": "string"},
+    "action":  {"type": "string", "description": "O que o usuário deve fazer agora."},
+    "subject": {"type": "string", "description": "Nome do arquivo ou item afetado."},
+    "created": {"type": "number", "description": "Epoch em segundos."}
+  }
+}

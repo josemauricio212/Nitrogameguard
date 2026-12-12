@@ -15,8 +15,8 @@ import ctypes
 import os
 import time
 from xml.sax.saxutils import escape
-from .alerts import ATTENTION, CRITICAL, HIGH, INFO, LABEL, RANK, UNAVAILABLE
-from .windows import ps
+from nitroguard.core.alerts import ATTENTION, CRITICAL, HIGH, INFO, LABEL, RANK, UNAVAILABLE
+from nitroguard.windows.powershell import ps
 
 # PowerShell's registered AppUserModelID: lets an unpackaged script show toasts.
 APP_ID = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"

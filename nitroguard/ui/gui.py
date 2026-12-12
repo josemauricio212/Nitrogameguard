@@ -7,7 +7,7 @@ are per-thread.
 """
 import queue
 import threading
-from .alerts import CRITICAL, HIGH, INFO, LABEL, RANK, UNAVAILABLE, AlertStore
+from nitroguard.core.alerts import CRITICAL, HIGH, INFO, LABEL, RANK, UNAVAILABLE, AlertStore
 
 BG, PANEL, RED, WHITE, GRAY = "#0B0B0D", "#1A1A1E", "#FF0033", "#FFFFFF", "#9AA0A6"
 LEVEL_COLOR = {"critical": RED, "unavailable": RED, "high": "#FF8A3D", "attention": "#FFCC4D", "info": GRAY}
@@ -19,8 +19,9 @@ class GuardController:
 
     def __init__(self, db=None, notify=True, events=None, health_fn=None, analyzer=None,
                  snapshot_fn=None, save_fn=None, load_fn=None, diff_fn=None, notifier_factory=None):
-        from . import health, installdiff
-        from .downloads import analyze_download
+        from nitroguard.windows import health
+        from nitroguard.shields import install as installdiff
+        from nitroguard.shields.downloads import analyze_download
         self.db = db
         self.notify = notify
         self.events = events if events is not None else queue.Queue()
@@ -43,7 +44,7 @@ class GuardController:
         import os
         if os.name != "nt":
             return None
-        from .notifier import Notifier
+        from nitroguard.notify.notifier import Notifier
         return Notifier(store)
 
     def _record(self, alerts, store, notifier):
@@ -85,7 +86,7 @@ class GuardController:
         return self._run("diff", fn)
 
     def start_watch(self, folder, use_defender=True, interval=5):
-        from .downloads import DownloadWatcher, coverage_alert
+        from nitroguard.shields.downloads import DownloadWatcher, coverage_alert
         if self.watching:
             raise RuntimeError("already watching")
         self._stop.clear()
@@ -135,7 +136,7 @@ class GuardController:
 
     def emergency_steps(self):
         try:
-            from .prevention import emergency
+            from nitroguard.shields.prevention import emergency
             return emergency()["steps"]
         except ImportError:
             return ["Desconecte a internet.", "Troque as senhas pelo celular.",

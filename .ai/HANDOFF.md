@@ -1,5 +1,12 @@
 # Handoff — Nitrogameguard
 
+## 2026-12-12 · Claude · STRUCT-01
+
+- Feito: `guard/` virou `nitroguard/` em camadas, com `contracts/` e `docs/ARCHITECTURE.md`, sem mudança de comportamento. Detalhes em `.ai/CLAUDE/STRUCT-01-claude-01.md`.
+- Testes: 78/78 no Linux.
+- Próximo: ChatGPT revisa os nomes e as fronteiras; José decide a ordem de merge (pilha até #12 e depois este PR).
+
+
 ## 2026-12-12 · Claude · GUARD-FIXES-01
 
 - Feito: K2 (detecção em arquivos compactados), P6 (conta admin com UAC), K1 (menos alertas inconclusivos), K4 (rebaseline). Detalhes em `.ai/CLAUDE/GUARD-FIXES-01-claude-01.md`.

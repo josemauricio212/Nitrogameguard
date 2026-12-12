@@ -10,11 +10,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from guard.alerts import ATTENTION, CRITICAL, HIGH, INFO, UNAVAILABLE, Alert, AlertStore, worst
-from guard.downloads import DownloadWatcher, analyze_download, is_partial
-from guard.engine import interpret_scan
-from guard.health import defender_usable, evaluate
-from guard.installdiff import diff, list_binaries, list_startup
+from nitroguard.core.alerts import ATTENTION, CRITICAL, HIGH, INFO, UNAVAILABLE, Alert, AlertStore, worst
+from nitroguard.shields.downloads import DownloadWatcher, analyze_download, is_partial
+from nitroguard.engine.scan import interpret_scan
+from nitroguard.windows.health import defender_usable, evaluate
+from nitroguard.shields.install import diff, list_binaries, list_startup
 
 GOOD = {"AMRunningMode": "Normal", "AntivirusEnabled": True, "RealTimeProtectionEnabled": True,
         "IsTamperProtected": True, "AntivirusSignatureAge": 1, "ControlledFolderAccess": 1,
@@ -170,7 +170,7 @@ class DownloadTests(unittest.TestCase):
             w = DownloadWatcher(d, analyzer=lambda p: {"file": p.name, "alerts": []}, limit=2)
             w.poll()
             self.assertTrue(w.coverage_incomplete)
-            from guard.downloads import watch
+            from nitroguard.shields.downloads import watch
             first = next(watch(d, interval=2, cycles=1, limit=2,
                                analyzer=lambda p: {"file": p.name, "alerts": []}))
             self.assertEqual(first["alerts"][0].code, "monitor_coverage_incomplete")
@@ -183,7 +183,7 @@ class DownloadTests(unittest.TestCase):
 
     def test_signature_ignores_scandir_inode_fields(self):
         # Regression for PR #6 on Windows: scandir stats there have st_nlink == 0.
-        from guard.downloads import scan_tree
+        from nitroguard.shields.downloads import scan_tree
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "x.exe").write_bytes(b"abc")
             files, incomplete = scan_tree(d)
@@ -219,7 +219,7 @@ class DownloadTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "setup.exe"
             p.write_bytes(b"harmless")
-            with patch("guard.engine.ps", return_value={"status": "unavailable"}):
+            with patch("nitroguard.engine.scan.ps", return_value={"status": "unavailable"}):
                 r = analyze_download(p, ps_fn=lambda *a, **k: {"status": "unavailable"})
             self.assertEqual(r["verdict"], "inconclusive")
             self.assertIn("download_inconclusive", codes(r["alerts"]))

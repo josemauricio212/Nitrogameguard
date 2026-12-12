@@ -1,7 +1,7 @@
 """Read-only native protection diagnostics. Never changes policies."""
 import json
-from .windows import ps
-from .health import read_status, APP_CONTROL
+from nitroguard.windows.powershell import ps
+from nitroguard.windows.health import read_status, APP_CONTROL
 
 CI_EVENTS = r"""
 $log = 'Microsoft-Windows-CodeIntegrity/Operational'

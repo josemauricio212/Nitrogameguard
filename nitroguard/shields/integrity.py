@@ -2,7 +2,7 @@
 import re
 import json
 from pathlib import Path
-from .engine import checked_file, fingerprint
+from nitroguard.engine.scan import checked_file, fingerprint
 
 MAX_FILES = 128
 MAX_BYTES = 64 * 1024 * 1024
