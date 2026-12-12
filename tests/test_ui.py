@@ -5,9 +5,9 @@ import time
 import unittest
 from pathlib import Path
 
-from guard.alerts import ATTENTION, CRITICAL, HIGH, INFO, UNAVAILABLE, Alert, AlertStore
-from guard.gui import GuardController, summary_level
-from guard.notifier import QUNS_ACCEPTS, QUNS_D3D_FULLSCREEN, QUNS_QUIET, Notifier, toast_xml
+from nitroguard.core.alerts import ATTENTION, CRITICAL, HIGH, INFO, UNAVAILABLE, Alert, AlertStore
+from nitroguard.ui.gui import GuardController, summary_level
+from nitroguard.notify.notifier import QUNS_ACCEPTS, QUNS_D3D_FULLSCREEN, QUNS_QUIET, Notifier, toast_xml
 
 
 def alert(level, code="x", subject="setup.exe"):

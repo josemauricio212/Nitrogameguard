@@ -12,9 +12,9 @@ import os
 import stat
 import time
 from pathlib import Path
-from .alerts import ATTENTION, CRITICAL, HIGH, INFO, Alert
-from .engine import EXECUTABLE, checked_file, fingerprint, scan
-from .windows import ps
+from nitroguard.core.alerts import ATTENTION, CRITICAL, HIGH, INFO, Alert
+from nitroguard.engine.scan import EXECUTABLE, checked_file, fingerprint, scan
+from nitroguard.windows.powershell import ps
 
 PARTIAL = {".crdownload", ".part", ".partial", ".tmp", ".download", ".aria2", ".!qb", ".opdownload"}
 SCAN_EXT = EXECUTABLE | {".zip", ".rar", ".7z", ".iso", ".img", ".cab", ".msix", ".appx", ".hta",

@@ -4,8 +4,8 @@ Reads Defender status, Controlled Folder Access, firewall profiles and the
 Smart App Control state, then explains each item. It never changes a setting.
 """
 import json
-from .alerts import ATTENTION, CRITICAL, HIGH, INFO, UNAVAILABLE, Alert, worst
-from .windows import ps
+from nitroguard.core.alerts import ATTENTION, CRITICAL, HIGH, INFO, UNAVAILABLE, Alert, worst
+from nitroguard.windows.powershell import ps
 
 STATUS_PS = r"""
 $s = Get-MpComputerStatus -ErrorAction Stop

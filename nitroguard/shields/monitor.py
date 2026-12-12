@@ -1,8 +1,8 @@
 import time
-from .account import account_signal
-from .behavior import behavior_signal
-from .network import network_signal
-from .windows import read_events
+from nitroguard.shields.accounts import account_signal
+from nitroguard.shields.behavior import behavior_signal
+from nitroguard.shields.network import network_signal
+from nitroguard.windows.powershell import read_events
 
 def analyze(events, indicators):
     alerts = []

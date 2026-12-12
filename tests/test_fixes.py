@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from guard.alerts import INFO
-from guard.downloads import DownloadWatcher, download_alerts
-from guard.engine import count_matches, interpret_scan, resource_matches
-from guard.prevention import personal
+from nitroguard.core.alerts import INFO
+from nitroguard.shields.downloads import DownloadWatcher, download_alerts
+from nitroguard.engine.scan import count_matches, interpret_scan, resource_matches
+from nitroguard.shields.prevention import personal
 
 GOOD = {"AMRunningMode": "Normal", "AntivirusEnabled": True, "RealTimeProtectionEnabled": True,
         "AntivirusSignatureAge": 1}

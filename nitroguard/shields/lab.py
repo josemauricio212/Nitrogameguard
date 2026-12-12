@@ -1,5 +1,5 @@
 import ipaddress
-from .monitor import analyze
+from nitroguard.shields.monitor import analyze
 
 def simulate():
     # Synthetic dictionaries, no real processes, sockets, credential files or malware.

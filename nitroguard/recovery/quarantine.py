@@ -3,7 +3,7 @@ import json
 import os
 import uuid
 from pathlib import Path
-from .engine import checked_file, fingerprint
+from nitroguard.engine.scan import checked_file, fingerprint
 
 def hold(path, confirm=False):
     if os.name != "nt" or not confirm:
