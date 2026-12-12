@@ -1,0 +1,2 @@
+# FILE-REPAIR-01 · ChatGPT · 2026-12-12
+José authorized starting FileRepair. Base #15 @ d154e35cde6d7aad444737ef559491ef47bb8159; separate branch. Added read-only ZIP metadata inspector, candidate reference hash verifier, conservative repair plan and CLI; eight unit tests and documentation. No executable rewriting, no archive extraction, no automatic file replacement or Defender changes. R1–R4 recovery findings remain; implementation is deliberately independent of writing helpers until reviewed. Test execution pending; Claude reviews. Main unchanged.
