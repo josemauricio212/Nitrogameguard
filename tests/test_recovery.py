@@ -2,7 +2,8 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from types import SimpleNamespace
+from unittest.mock import patch
 from nitroguard.recovery.backup import copy_verified
 from nitroguard.shields.preflight import preflight
 
@@ -26,7 +27,8 @@ class RecoveryTests(unittest.TestCase):
             def different_path_stat(path, *args, **kwargs):
                 result=real_stat(path,*args,**kwargs)
                 if path==p:
-                    altered=Mock(wraps=result)
+                    altered=SimpleNamespace(**{name: getattr(result, name) for name in dir(result)
+                                              if name.startswith("st_")})
                     altered.st_dev=result.st_dev+1
                     altered.st_ino=result.st_ino+1
                     return altered
@@ -47,7 +49,8 @@ class RecoveryTests(unittest.TestCase):
                 result=original(fd)
                 calls+=1
                 if calls>=3:
-                    altered=Mock(wraps=result)
+                    altered=SimpleNamespace(**{name: getattr(result, name) for name in dir(result)
+                                              if name.startswith("st_")})
                     altered.st_mtime_ns=result.st_mtime_ns+1
                     return altered
                 return result
