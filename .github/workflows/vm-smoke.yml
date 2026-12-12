@@ -13,6 +13,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Ligar proteção em tempo real (só nesta VM descartável)
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $false
+          Start-Sleep 5
+          Get-MpComputerStatus | Select RealTimeProtectionEnabled,AntivirusEnabled,AMRunningMode
       - run: python tools/vm_smoke.py
       - if: always()
         run: Get-Content vm-report.md -Raw -Encoding utf8 >> $env:GITHUB_STEP_SUMMARY
