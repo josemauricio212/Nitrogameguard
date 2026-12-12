@@ -13,7 +13,7 @@ import stat
 import time
 from pathlib import Path
 from nitroguard.core.alerts import ATTENTION, CRITICAL, HIGH, INFO, Alert
-from nitroguard.engine.scan import EXECUTABLE, checked_file, fingerprint, scan
+from nitroguard.engine.scan import EXECUTABLE, blocked_report, checked_file, fingerprint, scan
 from nitroguard.windows.powershell import ps
 
 PARTIAL = {".crdownload", ".part", ".partial", ".tmp", ".download", ".aria2", ".!qb", ".opdownload"}
@@ -116,6 +116,8 @@ def analyze_download(path, use_defender=True, ps_fn=ps, scan_fn=scan):
         size = p.stat().st_size
     except (OSError, ValueError) as exc:
         report["reason"] = f"unsupported_or_changed: {exc}"
+        if use_defender:
+            _apply_blocked(report, path, ps_fn)
         return report
     report["bytes"] = size
     suffix = p.suffix.lower()
@@ -132,6 +134,8 @@ def analyze_download(path, use_defender=True, ps_fn=ps, scan_fn=scan):
             r = scan_fn(p) if (use_defender and risky) else fingerprint(p)
         except (OSError, ValueError) as exc:
             report["reason"] = f"changed_or_failed: {exc}"
+            if use_defender:
+                _apply_blocked(report, path, ps_fn)
             report["alerts"] = download_alerts(report, risky)
             return report
         report["sha256"], report["flags"] = r.get("sha256"), r.get("flags", [])
@@ -141,6 +145,14 @@ def analyze_download(path, use_defender=True, ps_fn=ps, scan_fn=scan):
         report["note"] = "Tipo fora da lista de análise Defender; não implica risco baixo."
     report["alerts"] = download_alerts(report, risky)
     return report
+
+
+def _apply_blocked(report, path, ps_fn):
+    """File unreadable or gone: ask the Defender whether it was the one that blocked it."""
+    blocked = blocked_report(path, ps_fn)
+    if blocked:
+        report["verdict"], report["defender"], report["note"] = blocked["verdict"], blocked["defender"], blocked["note"]
+        report["alerts"] = download_alerts(report, True)
 
 
 def download_alerts(r, risky):
@@ -162,17 +174,17 @@ def download_alerts(r, risky):
     elif sig == "NotSigned":
         out.append(Alert(ATTENTION, "unsigned", "Programa sem assinatura",
                          f"{name} não tem assinatura digital.", "Não dá para saber quem criou o programa.",
-                         "Antes de instalar, use 'guard snapshot before' para o GameGuard comparar o sistema depois.", name))
+                         "Antes de instalar, use 'nitroguard snapshot before' para o GameGuard comparar o sistema depois.", name))
     if risky and r.get("verdict") == "inconclusive" and not any(a.level == CRITICAL for a in out):
         out.append(Alert(ATTENTION, "download_inconclusive", "Verificação inconclusiva",
                          f"Não foi possível concluir a verificação de {name}.",
                          r.get("note") or r.get("reason") or "O Defender pode estar indisponível.",
-                         "Confira o Security Health ('guard health') antes de abrir.", name))
+                         "Confira o Security Health ('nitroguard health') antes de abrir.", name))
     if r.get("verdict") in {"no_detection", "no_detection_unconfirmed"} and not out:
-        out.append(Alert(INFO, "download_checked", "Download verificado",
+        out.append(Alert(INFO, "download_checked", "Sem detecção do Defender",
                          f"O Defender não registrou detecção em {name}.",
                          "Sem detecção não garante que é seguro, e a conclusão da análise não é comprovada.",
-                         "Se for instalar, rode 'guard snapshot before' antes.", name))
+                         "Se for instalar, rode 'nitroguard snapshot before' antes.", name))
     return out
 
 

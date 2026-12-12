@@ -157,7 +157,7 @@ def main(db=None, notify=True):
     ctl = GuardController(db=db, notify=notify)
     root = tk.Tk()
     root.title("Nitro GameGuard")
-    root.geometry("900x820")
+    root.geometry(f"900x{max(560, min(820, root.winfo_screenheight() - 80))}")
     root.minsize(780, 700)
     root.configure(bg=BG)
 
