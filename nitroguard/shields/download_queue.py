@@ -63,8 +63,9 @@ class QueuedWatcher:
         if not prev:
             self.db.execute("INSERT INTO queue_root VALUES(?)",(root,))
             if not scan_existing and not partial:
+                initial_names=set(initial)
                 for rel,sig in initial.items():
-                    if not is_partial(rel,set(initial)):
+                    if not is_partial(rel,initial_names):
                         self._put(rel,sig,"done")
         self.db.commit()
         self.analyzers={"fast":quick,"deep":analyzer}
@@ -109,7 +110,7 @@ class QueuedWatcher:
         name=Path(rel).name
         row=self.db.execute("SELECT * FROM jobs WHERE id=?",(job["id"],)).fetchone()
         observed=self.current.get(rel)
-        stale=(row is None or observed!=(job["size"],job["mtime"]) or is_partial(rel,set(self.current)))
+        stale=(row is None or observed!=(job["size"],job["mtime"]) or is_partial(rel,self.current))
         alerts=result.get("alerts",[])
         codes=set(json.loads(job["quick_codes"]))
         verdict=result.get("verdict","inconclusive")
