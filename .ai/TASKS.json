@@ -24,6 +24,18 @@
         "Testes unitários e validação Windows",
         "Aprovação humana antes de merge"
       ]
+    },
+    {
+      "id": "GUARD-READINESS-01",
+      "title": "Incremental account, recovery, gaming, packaging and Acer validation",
+      "status": "review",
+      "owner": "chatgpt",
+      "acceptance": [
+        "Claude independent review",
+        "CI and physical Windows evidence",
+        "No credential access or native security weakening",
+        "Human approval before merge"
+      ]
     }
   ]
 }
