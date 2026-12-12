@@ -57,6 +57,16 @@ $recent = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { $_.InitialD
 } | ConvertTo-Json -Compress -Depth 5
 """
 
+# Query used when the file can no longer be read: real-time protection usually blocks or removes
+# a detected file before we get to hash it (seen on the Windows VM test, VM-TEST-01).
+DETECTIONS_PS = r"""
+$since = (Get-Date).AddHours(-1)
+$recent = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { $_.InitialDetectionTime -ge $since } | Select-Object -First 200)
+[ordered]@{
+  Recent = @($recent | ForEach-Object { @{ ThreatID = [long]$_.ThreatID; Resources = @($_.Resources | ForEach-Object { [string]$_ }) } })
+} | ConvertTo-Json -Compress -Depth 5
+"""
+
 RESOURCE_PREFIXES = ("file:_", "containerfile:_")
 
 
@@ -124,9 +134,40 @@ def interpret_scan(result, path=None):
     return "scan_requested", "no_detection_unconfirmed", "Sem detecção do Defender. A conclusão da análise não é comprovada e isso não garante que o arquivo é seguro."
 
 
+def recent_detections_for(path, ps_fn=None):
+    """Detections from the last hour that name this path. None = could not ask the Defender."""
+    result = (ps_fn or ps)(DETECTIONS_PS, timeout=60)
+    if result.get("status") != "ok":
+        return None
+    try:
+        data = json.loads(result["output"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    return count_matches(data, os.path.abspath(str(path))) if isinstance(data, dict) else None
+
+
+BLOCKED_NOTE = ("O Defender detectou uma ameaça neste arquivo e bloqueou ou removeu o acesso a ele. "
+                "Veja Segurança do Windows > Histórico de proteção.")
+
+
+def blocked_report(path, ps_fn=None):
+    """Report for a file we cannot read; threat only if the Defender actually names it."""
+    n = recent_detections_for(path, ps_fn)
+    if n:
+        return {"verdict": "threat_detected", "defender": "blocked_by_defender", "note": BLOCKED_NOTE,
+                "sha256": None, "flags": []}
+    return None
+
+
 def scan(path):
-    p = checked_file(path)
-    report = fingerprint(p)
+    try:
+        p = checked_file(path)
+        report = fingerprint(p)
+    except (OSError, ValueError):
+        blocked = blocked_report(path)
+        if blocked:
+            return blocked
+        raise
     result = ps(SCAN_PS, {"NITRO_SCAN_PATH": str(p)}, timeout=600)
     report["defender"], report["verdict"], report["note"] = interpret_scan(result, p)
     # The requested file may have changed or been remediated. Never discard a positive alert.
@@ -138,5 +179,9 @@ def scan(path):
     if changed:
         report["file_changed_or_removed"] = True
         if report["verdict"] != "threat_detected":
-            report["verdict"] = "inconclusive"
+            blocked = blocked_report(p)
+            if blocked:
+                report.update({k: blocked[k] for k in ("verdict", "defender", "note")})
+            else:
+                report["verdict"] = "inconclusive"
     return report

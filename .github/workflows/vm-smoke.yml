@@ -1,0 +1,31 @@
+name: VM Windows smoke test
+on:
+  push:
+    branches: ['claude/vm-test-*']
+permissions:
+  contents: read
+jobs:
+  vm:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ligar proteção em tempo real (só nesta VM descartável)
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableArchiveScanning $false -DisableIOAVProtection $false -DisableBehaviorMonitoring $false
+          foreach ($x in @((Get-MpPreference).ExclusionPath)) { if ($x) { Remove-MpPreference -ExclusionPath $x } }
+          Start-Sleep 5
+          Get-MpComputerStatus | Select RealTimeProtectionEnabled,AntivirusEnabled,AMRunningMode
+      - run: python tools/vm_smoke.py
+      - if: always()
+        run: Get-Content vm-report.md -Raw -Encoding utf8 >> $env:GITHUB_STEP_SUMMARY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vm-report
+          path: |
+            vm-report.md
+            gui.png

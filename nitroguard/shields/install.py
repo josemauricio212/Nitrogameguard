@@ -270,11 +270,11 @@ def diff(before, after):
             out.append(Alert(level, code, f"{len(paths)} executáveis novos em {where}",
                              f"Exemplos: {', '.join(Path(p).name for p in paths[:5])}",
                              "Loaders de malware deixam DLLs e EXEs fora da pasta do jogo.",
-                             "Rode 'guard scan' nos arquivos que não reconhecer.", where))
+                             "Rode 'nitroguard scan' nos arquivos que não reconhecer.", where))
         else:
             for p in paths:
                 out.append(Alert(level, code, f"Executável novo em {where}", f"Novo arquivo: {Path(p).name}",
                                  "Loaders de malware deixam DLLs e EXEs fora da pasta do jogo.",
-                                 "Se não reconhecer, rode 'guard scan' nesse arquivo.", Path(p).name))
+                                 "Se não reconhecer, rode 'nitroguard scan' nesse arquivo.", Path(p).name))
     from nitroguard.core.alerts import RANK
     return sorted(out, key=lambda a: -RANK[a.level])

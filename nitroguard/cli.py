@@ -128,7 +128,7 @@ def main():
             path = save(take_snapshot(), args.name)
             print(f"Foto '{args.name}' salva em {path}")
             if args.name == "before":
-                print("Não execute instaladores desconhecidos. Se instalar um programa confiável, depois rode: python -m guard snapshot after  e  python -m guard diff")
+                print("Não execute instaladores desconhecidos. Se instalar um programa confiável, depois rode: python -m nitroguard snapshot after  e  python -m nitroguard diff")
             return 0
         if args.command == "diff":
             from nitroguard.shields.install import diff, load
