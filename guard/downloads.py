@@ -1,8 +1,6 @@
 """Download Shield: watch a downloads folder and check each finished file.
 
-Uses periodic snapshots instead of change notifications. A snapshot diff
-cannot "lose events" the way a notification queue can: anything that changed
-between two polls is seen on the next poll. Subfolders are included up to an
+Uses periodic snapshots instead of change notifications. Snapshots miss transient changes and cannot prove download completion. Subfolders are included up to an
 entry limit; when the limit is hit or something cannot be read, coverage is
 reported as incomplete instead of pretending everything was seen.
 At most one file is analyzed per poll. Nothing is executed, moved or deleted.
@@ -39,12 +37,15 @@ def scan_tree(folder, limit=MAX_ENTRIES):
     part of the signature. Hardlink/identity checks happen later in
     engine.checked_file, which uses a real os.stat().
     """
-    root = Path(folder)
+    root = watch_root(folder)
     out, incomplete, count = {}, False, 0
     stack = [root]
     while stack:
         directory = stack.pop()
         try:
+            if directory.is_symlink() or _is_link(directory.lstat()):
+                incomplete = True
+                continue
             it = os.scandir(directory)
         except OSError:
             incomplete = True
@@ -123,10 +124,9 @@ def analyze_download(path, use_defender=True, ps_fn=ps, scan_fn=scan):
     if suffix in {".exe", ".msi", ".dll", ".scr", ".ps1"}:
         report["signature"] = signature_status(p, ps_fn)
     if size > MAX_HASH_BYTES:
-        # Large game data (.bin and similar): Defender real-time protection already
-        # scanned it on write; re-hashing many GB would cost minutes of SSD time.
+        # Large files are not verified here; real-time coverage is not assumed.
         report["flags"] = ["not_hashed_size_limit"]
-        report["note"] = "Arquivo grande: não verificado novamente pelo GameGuard."
+        report["note"] = "Arquivo grande: análise adicional não realizada; cobertura desconhecida."
     else:
         try:
             r = scan_fn(p) if (use_defender and risky) else fingerprint(p)
@@ -138,7 +138,7 @@ def analyze_download(path, use_defender=True, ps_fn=ps, scan_fn=scan):
         if use_defender and risky:
             report["defender"], report["verdict"], report["note"] = r.get("defender"), r.get("verdict"), r.get("note")
     if not risky and report["verdict"] == "inconclusive":
-        report["verdict"] = "low_risk_type_not_scanned"
+        report["note"] = "Tipo fora da lista de análise Defender; não implica risco baixo."
     report["alerts"] = download_alerts(report, risky)
     return report
 
@@ -206,6 +206,10 @@ class DownloadWatcher:
         if not incomplete:  # entries missing from an incomplete snapshot are not assumed deleted
             self.state = {k: v for k, v in self.state.items() if k in names}
             self.done = {k: v for k, v in self.done.items() if k in names}
+        if len(self.state) + len(current) > 2 * self.limit or len(self.done) + len(current) > 2 * self.limit:
+            self.state.clear()
+            self.done.clear()
+            self.coverage_incomplete = True
         ready = []
         for rel, sig in current.items():
             if is_partial(rel, names):
@@ -231,12 +235,15 @@ class DownloadWatcher:
         except OSError:
             changed = True
         if changed:  # post-inspection recheck (from PR #6): result is void, analyze again later
-            result["verdict"] = "inconclusive"
+            if result.get("verdict") != "threat_detected":
+                result["verdict"] = "inconclusive"
+                result["alerts"] = [a for a in result.get("alerts", []) if a.code != "download_checked"]
             result["status"] = "changed_after_inspection"
             self.state.pop(rel, None)
         else:
             self.done[rel] = sig
         result.setdefault("file", rel)
+        result["completion"] = "apparently_stable_not_confirmed"
         return [result]
 
     @property

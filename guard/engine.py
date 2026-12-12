@@ -40,11 +40,12 @@ def fingerprint(path):
 
 SCAN_PS = r"""
 $s = Get-MpComputerStatus -ErrorAction Stop
-$start = (Get-Date).AddSeconds(-5)
+$start = (Get-Date)
+if ($s.AMRunningMode -ne 'Normal' -or -not $s.AntivirusEnabled -or -not $s.RealTimeProtectionEnabled) { throw 'Defender unavailable' }
 Start-MpScan -ScanType CustomScan -ScanPath $env:NITRO_SCAN_PATH -ErrorAction Stop
 $p = $env:NITRO_SCAN_PATH.ToLowerInvariant()
-$hits = @(Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object {
-  $_.InitialDetectionTime -ge $start -and (@($_.Resources) | Where-Object { $_ -and $_.ToString().ToLowerInvariant().Contains($p) })
+$hits = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object {
+  $_.InitialDetectionTime -ge $start -and (@($_.Resources) | Where-Object { $_ -and ($_.ToString().ToLowerInvariant() -eq $p -or $_.ToString().ToLowerInvariant() -eq ('file:_' + $p)) })
 })
 [ordered]@{
   AMRunningMode = [string]$s.AMRunningMode
@@ -68,11 +69,11 @@ def interpret_scan(result):
         return "unavailable", "inconclusive", "Resposta inválida do Defender."
     if not isinstance(data, dict):
         return "unavailable", "inconclusive", "Resposta inválida do Defender."
-    if isinstance(data.get("Detections"), int) and data["Detections"] > 0:
-        return "scan_completed", "threat_detected", "O Defender detectou ameaça. Veja o Histórico de proteção."
+    if type(data.get("Detections")) is int and data["Detections"] > 0:
+        return "detection_reported", "threat_detected", "O Defender registrou uma detecção associada ao caminho. Veja o Histórico de proteção."
     if not defender_usable(data):
-        return "scan_completed", "inconclusive", "Defender não está ativo em tempo real ou desatualizado; resultado não confiável."
-    return "scan_completed", "no_detection", "Nenhuma detecção. Isso não garante que o arquivo é seguro."
+        return "scan_requested", "inconclusive", "Defender não está ativo em tempo real ou desatualizado; resultado não confiável."
+    return "scan_requested", "inconclusive", "Sem detecção correlacionada; conclusão da análise específica não comprovada. Veja o Histórico de proteção."
 
 
 def scan(path):
@@ -80,4 +81,14 @@ def scan(path):
     report = fingerprint(p)
     result = ps(SCAN_PS, {"NITRO_SCAN_PATH": str(p)}, timeout=600)
     report["defender"], report["verdict"], report["note"] = interpret_scan(result)
+    # The requested file may have changed or been remediated. Never discard a positive alert.
+    try:
+        current = fingerprint(p)
+        changed = current["sha256"] != report["sha256"]
+    except (OSError, ValueError):
+        changed = True
+    if changed:
+        report["file_changed_or_removed"] = True
+        if report["verdict"] != "threat_detected":
+            report["verdict"] = "inconclusive"
     return report

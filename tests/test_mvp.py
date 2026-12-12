@@ -74,10 +74,14 @@ class ScanVerdictTests(unittest.TestCase):
         self.assertEqual(interpret_scan(self.ok(Detections=1))[1], "threat_detected")
 
     def test_no_detection_only_when_usable(self):
-        self.assertEqual(interpret_scan(self.ok())[1], "no_detection")
+        self.assertEqual(interpret_scan(self.ok())[1], "inconclusive")
         self.assertEqual(interpret_scan(self.ok(AMRunningMode="Passive Mode"))[1], "inconclusive")
         self.assertEqual(interpret_scan({"status": "unavailable"}), ("unavailable", "inconclusive",
                          "Defender indisponível ou sem permissão para verificar."))
+
+    def test_missing_detection_data_stays_inconclusive(self):
+        data = dict(GOOD)
+        self.assertEqual(interpret_scan({"status": "ok", "output": json.dumps(data)})[1], "inconclusive")
 
     def test_garbage_output(self):
         self.assertEqual(interpret_scan({"status": "ok", "output": "not json"})[1], "inconclusive")

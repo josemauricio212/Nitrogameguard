@@ -10,7 +10,8 @@ def analyze(events, indicators):
         for signal in (account_signal(event), behavior_signal(event), network_signal(event, indicators)):
             if signal:
                 alerts.append({"record": event.get("record"), "signal": signal,
-                               "verdict": "review_required"})
+                               "severity": "info" if signal in {"execution_from_download_or_temp_review", "lsass_memory_read_access_review"} else "attention",
+                               "verdict": "review_required", "note": "Single telemetry signal; not proof of malware"})
     return alerts
 
 def watch(indicators, game_mode=False, cycles=1):
