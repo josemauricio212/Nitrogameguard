@@ -9,9 +9,7 @@ import queue
 import threading
 from nitroguard.core.alerts import CRITICAL, HIGH, INFO, LABEL, RANK, UNAVAILABLE, AlertStore
 
-BG, PANEL, RED, WHITE, GRAY = "#0B0B0D", "#1A1A1E", "#FF0033", "#FFFFFF", "#9AA0A6"
-LEVEL_COLOR = {"critical": RED, "unavailable": RED, "high": "#FF8A3D", "attention": "#FFCC4D", "info": GRAY}
-FONT = "Segoe UI"
+from nitroguard.ui import brand
 
 
 class GuardController:
@@ -152,178 +150,216 @@ def summary_level(rows):
 
 def main(db=None, notify=True):
     import tkinter as tk
-    from tkinter import filedialog, messagebox
-
+    from tkinter import filedialog, messagebox, font as tkfont
+    b = brand
     ctl = GuardController(db=db, notify=notify)
     root = tk.Tk()
-    root.title("Nitro GameGuard")
-    root.geometry(f"900x{max(560, min(820, root.winfo_screenheight() - 80))}")
-    root.minsize(780, 700)
-    root.configure(bg=BG)
+    root.title("NitroGameGuard")
+    root.geometry(f"1080x{min(760, max(600, root.winfo_screenheight()-90))}")
+    root.minsize(780, 580)
+    root.configure(bg=b.BG)
+    family = b.FONT if b.FONT in tkfont.families(root) else b.FALLBACK
+    if family not in tkfont.families(root):
+        family = "TkDefaultFont"
+    def label(parent,text,size=10,fg=b.INK,bg=b.WHITE,bold=False,wrap=0):
+        return tk.Label(parent,text=text,font=(family,size,"bold" if bold else "normal"),
+                        fg=fg,bg=bg,anchor="w",justify="left",wraplength=wrap)
+    def button(parent,text,cmd,primary=False):
+        return tk.Button(parent,text=text,command=cmd,
+            bg=b.GREEN if primary else b.MINT,fg=b.WHITE if primary else b.GREEN,
+            activebackground=b.HOVER if primary else b.BORDER,
+            activeforeground=b.WHITE if primary else b.GREEN,
+            font=(family,10,"bold"),relief="flat",bd=0,padx=12,pady=7,
+            cursor="hand2",highlightthickness=1,highlightbackground=b.BORDER,highlightcolor=b.GREEN)
+    def card(parent,title):
+        box=tk.Frame(parent,bg=b.WHITE,highlightthickness=1,highlightbackground=b.BORDER)
+        box.pack(fill="x",pady=(0,12))
+        label(box,title,13,bold=True).pack(fill="x",padx=16,pady=(12,5))
+        return box
+    def body_label(parent,text):
+        w=label(parent,text,fg=b.MUTED,wrap=380)
+        w.pack(fill="x",padx=16,pady=(0,8))
+        parent.bind("<Configure>",lambda e:w.configure(wraplength=max(140,e.width-36)),add="+")
+        return w
 
-    def label(parent, text, size=10, color=WHITE, bold=False, bg=PANEL):
-        return tk.Label(parent, text=text, fg=color, bg=bg, font=(FONT, size, "bold" if bold else "normal"),
-                        anchor="w", justify="left", wraplength=820)
+    header=tk.Frame(root,bg=b.WHITE,highlightthickness=1,highlightbackground=b.BORDER)
+    header.pack(fill="x")
+    logo=tk.Canvas(header)
+    b.draw_logo(logo,48,b.WHITE)
+    logo.pack(side="left",padx=(20,8),pady=12)
+    word=tk.Frame(header,bg=b.WHITE)
+    word.pack(side="left")
+    label(word,"NitroGameGuard",20,bold=True).pack(anchor="w")
+    label(word,"SEGURANÇA COMPLEMENTAR",9,b.MUTED).pack(anchor="w")
+    label(header,"ALPHA  /  LOCAL",9,b.MUTED,bold=True).pack(side="right",padx=24)
 
-    def button(parent, text, cmd, accent=False):
-        return tk.Button(parent, text=text, command=cmd, bg=RED if accent else "#2A2A30", fg=WHITE,
-                         activebackground="#FF335C", activeforeground=WHITE, relief="flat", padx=12, pady=6,
-                         font=(FONT, 10, "bold" if accent else "normal"), cursor="hand2")
+    # Scrollable body retains every control on smaller screens.
+    outer=tk.Frame(root,bg=b.BG)
+    outer.pack(fill="both",expand=True)
+    canvas=tk.Canvas(outer,bg=b.BG,highlightthickness=0)
+    scroll=tk.Scrollbar(outer,orient="vertical",command=canvas.yview)
+    canvas.configure(yscrollcommand=scroll.set)
+    scroll.pack(side="right",fill="y")
+    canvas.pack(side="left",fill="both",expand=True)
+    page=tk.Frame(canvas,bg=b.BG)
+    window=canvas.create_window((0,0),window=page,anchor="nw")
+    page.bind("<Configure>",lambda e:canvas.configure(scrollregion=canvas.bbox("all")))
+    canvas.bind("<Configure>",lambda e:canvas.itemconfigure(window,width=e.width))
+    intro=tk.Frame(page,bg=b.BG)
+    intro.pack(fill="x",padx=20,pady=(18,12))
+    label(intro,"Visão geral",23,bg=b.BG,bold=True).pack(anchor="w")
+    label(intro,"Acompanhe a proteção do Windows e as atividades observadas.",10,b.MUTED,b.BG).pack(anchor="w")
+    metrics=tk.Frame(page,bg=b.BG)
+    metrics.pack(fill="x",padx=20,pady=(0,12))
+    def metric(title,initial,col):
+        m=tk.Frame(metrics,bg=b.WHITE,highlightthickness=1,highlightbackground=b.BORDER)
+        m.grid(row=0,column=col,sticky="nsew",padx=(0,8) if col<2 else 0)
+        metrics.columnconfigure(col,weight=1,uniform="metrics")
+        label(m,title,10,b.MUTED).pack(anchor="w",padx=12,pady=(10,3))
+        v=label(m,initial,13,bold=True,wrap=190)
+        v.pack(anchor="w",padx=12,pady=(0,12))
+        return v
+    health_metric=metric("Proteção Windows","Não verificada",0)
+    watch_metric=metric("Downloads","Parado",1)
+    alert_metric=metric("Alertas pendentes","N/D",2)
 
-    def card(title):
-        f = tk.Frame(root, bg=PANEL, highlightthickness=1, highlightbackground="#2A2A30")
-        f.pack(fill="x", padx=16, pady=4)
-        label(f, title, 12, bold=True).pack(fill="x", padx=12, pady=(8, 2))
-        return f
-
-    head = tk.Frame(root, bg=BG)
-    head.pack(fill="x", padx=16, pady=(14, 2))
-    tk.Label(head, text="Nitro", fg=RED, bg=BG, font=(FONT, 22, "bold")).pack(side="left")
-    tk.Label(head, text="GameGuard", fg=WHITE, bg=BG, font=(FONT, 22, "bold")).pack(side="left", padx=(4, 0))
-    status = tk.Label(head, text="  status: não verificado  ", fg=BG, bg=GRAY, font=(FONT, 10, "bold"))
-    status.pack(side="right")
-    tk.Frame(root, bg=RED, height=2).pack(fill="x", padx=16, pady=(0, 6))
-    tk.Label(root, text="Complemento do Microsoft Defender. Avisa; não bloqueia, não apaga e não garante proteção total.",
-             fg=GRAY, bg=BG, font=(FONT, 9)).pack(fill="x", padx=16)
-
-    c1 = card("1 · Proteção do Windows")
-    health_txt = label(c1, "Clique em verificar para ver o estado do Defender, firewall e proteções.", color=GRAY)
-    health_txt.pack(fill="x", padx=12)
-    button(c1, "Verificar agora", lambda: (health_txt.config(text="Verificando..."), ctl.run_health()),
-           accent=True).pack(anchor="w", padx=12, pady=10)
-
-    c2 = card("2 · Vigiar downloads")
-    row = tk.Frame(c2, bg=PANEL)
-    row.pack(fill="x", padx=12)
-    folder_var = tk.StringVar()
-    tk.Entry(row, textvariable=folder_var, bg="#0F0F12", fg=WHITE, insertbackground=WHITE, relief="flat",
-             font=(FONT, 10)).pack(side="left", fill="x", expand=True, ipady=5)
-    button(row, "Escolher pasta", lambda: folder_var.set(filedialog.askdirectory() or folder_var.get())).pack(side="left", padx=6)
-    defender_var = tk.BooleanVar(value=True)
-    tk.Checkbutton(c2, text="Pedir verificação ao Defender para programas e arquivos compactados", variable=defender_var,
-                   bg=PANEL, fg=WHITE, selectcolor="#0F0F12", activebackground=PANEL, activeforeground=WHITE,
-                   font=(FONT, 9)).pack(anchor="w", padx=12, pady=4)
-    watch_txt = label(c2, "Parado.", color=GRAY)
-    watch_txt.pack(fill="x", padx=12)
-
+    columns=tk.Frame(page,bg=b.BG)
+    columns.pack(fill="both",expand=True,padx=20)
+    columns.columnconfigure(0,weight=1,uniform="cols")
+    columns.columnconfigure(1,weight=1,uniform="cols")
+    left=tk.Frame(columns,bg=b.BG)
+    left.grid(row=0,column=0,sticky="nsew",padx=(0,6))
+    right=tk.Frame(columns,bg=b.BG)
+    right.grid(row=0,column=1,sticky="nsew",padx=(6,0))
+    c1=card(left,"Proteção do Windows")
+    health_txt=body_label(c1,"Verifique o Defender, firewall e demais proteções disponíveis.")
+    button(c1,"Verificar agora",lambda:(health_txt.config(text="Verificando..."),ctl.run_health()),True).pack(anchor="w",padx=16,pady=(0,12))
+    c2=card(left,"Monitor de downloads")
+    folder_var=tk.StringVar()
+    row=tk.Frame(c2,bg=b.WHITE)
+    row.pack(fill="x",padx=16,pady=(2,6))
+    tk.Entry(row,textvariable=folder_var,bg=b.BG,fg=b.INK,insertbackground=b.INK,
+             relief="flat",font=(family,10),highlightthickness=1,highlightbackground=b.BORDER).pack(side="left",fill="x",expand=True,ipady=6)
+    button(row,"Pasta",lambda:folder_var.set(filedialog.askdirectory() or folder_var.get())).pack(side="left",padx=(6,0))
+    defender_var=tk.BooleanVar(value=True)
+    tk.Checkbutton(c2,text="Verificação pelo Defender",variable=defender_var,bg=b.WHITE,fg=b.INK,
+                   selectcolor=b.WHITE,activebackground=b.WHITE,activeforeground=b.INK,font=(family,10)).pack(anchor="w",padx=12)
+    watch_txt=body_label(c2,"Monitor parado.")
     def toggle_watch():
         if ctl.watching:
             ctl.stop_watch()
-            watch_btn.config(text="Iniciar")
             watch_txt.config(text="Parando...")
             return
-        folder = folder_var.get().strip()
+        folder=folder_var.get().strip()
         if not folder:
-            messagebox.showinfo("Nitro GameGuard", "Escolha a pasta onde o Hydra salva os downloads.")
+            messagebox.showinfo("NitroGameGuard","Escolha a pasta de downloads.")
             return
         try:
-            ctl.start_watch(folder, defender_var.get())
-        except (OSError, ValueError) as exc:
-            messagebox.showerror("Nitro GameGuard", f"Não foi possível vigiar essa pasta: {exc}")
+            ctl.start_watch(folder,defender_var.get())
+        except (OSError,ValueError,RuntimeError) as exc:
+            messagebox.showerror("NitroGameGuard",str(exc))
             return
         watch_btn.config(text="Parar")
-    watch_btn = button(c2, "Iniciar", toggle_watch, accent=True)
-    watch_btn.pack(anchor="w", padx=12, pady=10)
+    watch_btn=button(c2,"Iniciar monitor",toggle_watch,True)
+    watch_btn.pack(anchor="w",padx=16,pady=(0,12))
 
-    c3 = card("3 · Instalar um jogo")
-    label(c3, "Antes de abrir o instalador, tire a foto. Depois da instalação, compare. O GameGuard mostra o que mudou "
-              "(exclusões no Defender, programas na inicialização, tarefas, serviços, DLLs soltas).", color=GRAY).pack(fill="x", padx=12)
-    r3 = tk.Frame(c3, bg=PANEL)
-    r3.pack(anchor="w", padx=12, pady=10)
-    diff_txt = label(c3, "", color=GRAY)
-    button(r3, "Antes de instalar", lambda: (diff_txt.config(text="Tirando a foto..."), ctl.snapshot_before())).pack(side="left")
-    button(r3, "Depois de instalar", lambda: (diff_txt.config(text="Comparando..."), ctl.snapshot_after_and_diff()),
-           accent=True).pack(side="left", padx=8)
-    diff_txt.pack(fill="x", padx=12, pady=(0, 4))
+    c3=card(left,"Antes e depois da instalação")
+    body_label(c3,"Compare mudanças no sistema após instalar apenas programas de origem confiável.")
+    actions=tk.Frame(c3,bg=b.WHITE)
+    actions.pack(anchor="w",padx=16,pady=(0,8))
+    diff_txt=body_label(c3,"Nenhuma comparação nesta sessão.")
+    button(actions,"Antes",lambda:(diff_txt.config(text="Coletando..."),ctl.snapshot_before())).pack(side="left",padx=(0,6))
+    button(actions,"Depois / comparar",lambda:(diff_txt.config(text="Comparando..."),ctl.snapshot_after_and_diff()),True).pack(side="left")
 
-    c4 = tk.Frame(root, bg=PANEL, highlightthickness=1, highlightbackground="#2A2A30")
-    c4.pack(fill="both", expand=True, padx=16, pady=6)
-    top4 = tk.Frame(c4, bg=PANEL)
-    top4.pack(fill="x", padx=12, pady=(10, 4))
-    label(top4, "Alertas", 12, bold=True).pack(side="left")
-    button(top4, "Emergência", lambda: messagebox.showwarning(
-        "Centro de Emergência", "\n\n".join(f"{i}. {s}" for i, s in enumerate(ctl.emergency_steps(), 1)))).pack(side="right")
-    r4 = tk.Frame(c4, bg=PANEL)
-    r4.pack(side="bottom", anchor="w", padx=12, pady=(0, 10))
-    detail = label(c4, "Selecione um alerta para ver o que fazer.", color=GRAY)
-    detail.pack(side="bottom", fill="x", padx=12, pady=6)
-    lst = tk.Listbox(c4, bg="#0F0F12", fg=WHITE, selectbackground="#3A1A22", relief="flat", font=(FONT, 10),
-                     activestyle="none", height=5)
-    lst.pack(fill="both", expand=True, padx=12)
-    rows_cache = []
-
-    def selected_id():
-        sel = lst.curselection()
-        return rows_cache[sel[0]][0] if sel else None
-
-    def mark(status_value):
-        i = selected_id()
-        if i is not None:
-            ctl.mark(i, status_value)
+    c4=card(right,"Alertas e histórico pendente")
+    status=label(c4,"Estado não verificado",10,b.MUTED,b.BG,bold=True)
+    status.pack(fill="x",padx=16,pady=(0,8),ipady=5)
+    lst=tk.Listbox(c4,bg=b.BG,fg=b.INK,selectbackground=b.MINT,selectforeground=b.INK,
+                   relief="flat",font=(family,10),activestyle="none",height=7,exportselection=False)
+    lst.pack(fill="x",padx=16)
+    detail=body_label(c4,"Selecione um alerta para ver os detalhes.")
+    rows_cache=[]
+    verified=False
+    def mark(value):
+        sel=lst.curselection()
+        if sel and sel[0]<len(rows_cache):
+            ctl.mark(rows_cache[sel[0]][0],value)
             refresh_alerts()
-    button(r4, "Marcar como visto", lambda: mark("seen")).pack(side="left")
-    button(r4, "Resolvido", lambda: mark("resolved")).pack(side="left", padx=6)
-    button(r4, "Falso positivo", lambda: mark("false_positive")).pack(side="left")
-
-    def on_select(_evt):
-        sel = lst.curselection()
-        if sel:
-            p = rows_cache[sel[0]][1]
-            detail.config(text=f"O que houve: {p['what']}\nPor que importa: {p['why']}\nO que fazer: {p['action']}",
-                          fg=WHITE)
-    lst.bind("<<ListboxSelect>>", on_select)
+    def on_select(_event):
+        sel=lst.curselection()
+        if sel and sel[0]<len(rows_cache):
+            p=rows_cache[sel[0]][1]
+            detail.config(text=f"O que houve: {p['what']}\nPor que importa: {p['why']}\nO que fazer: {p['action']}")
+    lst.bind("<<ListboxSelect>>",on_select)
+    actions=tk.Frame(c4,bg=b.WHITE)
+    actions.pack(fill="x",padx=16,pady=(0,6))
+    button(actions,"Visto",lambda:mark("seen")).pack(side="left",padx=(0,6))
+    button(actions,"Resolvido",lambda:mark("resolved")).pack(side="left",padx=(0,6))
+    button(c4,"Falso positivo",lambda:mark("false_positive")).pack(anchor="w",padx=16,pady=(0,12))
+    c5=card(right,"Central de emergência")
+    body_label(c5,"Consulte orientações em caso de atividade suspeita ou comprometimento de conta.")
+    button(c5,"Ver orientações",lambda:messagebox.showwarning("Centro de emergência","\n\n".join(f"{i}. {s}" for i,s in enumerate(ctl.emergency_steps(),1)))).pack(anchor="w",padx=16,pady=(0,12))
+    footer=label(page,"Complemento do Defender. Ausência de detecção não comprova segurança. Não bloqueia nem apaga arquivos.",9,b.MUTED,b.BG,wrap=720)
+    footer.pack(fill="x",padx=20,pady=(0,16))
 
     def refresh_alerts():
         nonlocal rows_cache
-        rows_cache = ctl.pending_alerts()
-        lst.delete(0, "end")
-        for i, p, repeats in rows_cache:
-            extra = f"  (x{repeats + 1})" if repeats else ""
-            lst.insert("end", f"[{LABEL[p['level']]}] {p['title']}{extra}")
-            lst.itemconfig("end", fg=LEVEL_COLOR.get(p["level"], WHITE))
-        lv = summary_level(rows_cache)
-        text = {INFO: "tudo certo", "attention": "atenção", HIGH: "verificar", CRITICAL: "ação necessária",
-                UNAVAILABLE: "sem proteção"}[lv]
-        status.config(text=f"  status: {text}  ", bg=LEVEL_COLOR.get(lv, GRAY) if lv != INFO else "#2ECC71")
-
+        sel=lst.curselection()
+        prev=rows_cache[sel[0]][0] if sel and sel[0]<len(rows_cache) else None
+        rows_cache=ctl.pending_alerts()
+        lst.delete(0,"end")
+        for index,(aid,p,repeats) in enumerate(rows_cache):
+            extra=f" (x{repeats+1})" if repeats else ""
+            lst.insert("end",f"[{LABEL[p['level']]}] {p['title']}{extra}")
+            lst.itemconfig("end",fg=b.LEVEL_COLOR.get(p["level"],b.INK))
+            if aid==prev:
+                lst.selection_set(index)
+        if not lst.curselection():
+            detail.config(text="Selecione um alerta para ver os detalhes.")
+        alert_metric.config(text=str(len(rows_cache)))
+        text,fg,bg=b.alert_status(summary_level(rows_cache),verified)
+        status.config(text=text,fg=fg,bg=bg)
     def pump():
+        nonlocal verified
         try:
             while True:
-                kind, data = ctl.events.get_nowait()
-                if kind == "health":
-                    lines = [a.line() for a in data["alerts"]] or ["[OK] Nenhum problema encontrado nas proteções verificadas."]
-                    health_txt.config(text="\n".join(lines[:6]), fg=WHITE)
-                elif kind == "snapshot_before":
-                    diff_txt.config(text="Foto salva. Agora rode o instalador e depois clique em 'Depois de instalar'.", fg=WHITE)
-                elif kind == "diff":
-                    lines = [a.line() for a in data] or ["[OK] Nenhuma mudança suspeita encontrada."]
-                    diff_txt.config(text="\n".join(lines[:6]), fg=WHITE)
-                elif kind == "watch_started":
-                    watch_txt.config(text=f"Vigiando: {data}", fg=WHITE)
-                elif kind == "download":
-                    watch_txt.config(text=f"Último arquivo: {data.get('file')} · resultado: {data.get('verdict')}", fg=WHITE)
-                elif kind == "watch":
-                    watch_txt.config(text="Parado.", fg=GRAY)
-                    watch_btn.config(text="Iniciar")
-                elif kind == "error":
-                    messagebox.showerror("Nitro GameGuard", data)
+                kind,data=ctl.events.get_nowait()
+                if kind=="health":
+                    verified=bool(data.get("defender_usable"))
+                    health_metric.config(text="Consultada" if verified else "Atenção / N/D",fg=b.GREEN if verified else b.DANGER)
+                    lines=[a.line() for a in data["alerts"]] or ["Nenhum problema encontrado nas proteções verificadas."]
+                    health_txt.config(text="\n".join(lines[:6]))
+                elif kind=="snapshot_before":
+                    diff_txt.config(text="Foto salva. Compare após uma instalação legítima.")
+                elif kind=="diff":
+                    diff_txt.config(text="\n".join([a.line() for a in data][:6]) or "Nenhuma mudança suspeita observada.")
+                elif kind=="watch_started":
+                    watch_metric.config(text="Monitorando",fg=b.GREEN)
+                    watch_txt.config(text=f"Vigiando: {data}")
+                elif kind=="download":
+                    watch_txt.config(text=f"Último arquivo: {data.get('file')} · {data.get('verdict')}")
+                elif kind=="watch":
+                    watch_txt.config(text="Monitor parado.")
+                    watch_metric.config(text="Parado",fg=b.INK)
+                    watch_btn.config(text="Iniciar monitor")
+                elif kind=="error":
+                    messagebox.showerror("NitroGameGuard",data)
                     if not ctl.watching:
-                        watch_btn.config(text="Iniciar")
+                        watch_metric.config(text="Parado / erro",fg=b.DANGER)
+                        watch_btn.config(text="Iniciar monitor")
                 refresh_alerts()
         except queue.Empty:
             pass
-        root.after(300, pump)
-
+        root.after(300,pump)
     def periodic_refresh():
         refresh_alerts()
-        root.after(5000, periodic_refresh)
-
-    def on_close():
+        root.after(5000,periodic_refresh)
+    def close():
         ctl.stop_watch()
         root.destroy()
-    root.protocol("WM_DELETE_WINDOW", on_close)
+    root.protocol("WM_DELETE_WINDOW",close)
     refresh_alerts()
-    root.after(300, pump)
-    root.after(5000, periodic_refresh)
+    root.after(300,pump)
+    root.after(5000,periodic_refresh)
     root.mainloop()
     return 0
