@@ -142,6 +142,7 @@ def analyze_download(path, use_defender=True, ps_fn=ps, scan_fn=scan):
         report["sha256"], report["flags"] = r.get("sha256"), r.get("flags", [])
         if use_defender and risky:
             report["defender"], report["verdict"], report["note"] = r.get("defender"), r.get("verdict"), r.get("note")
+            report["detection_ids"] = r.get("detection_ids", [])
     if not risky and report["verdict"] == "inconclusive":
         report["note"] = "Tipo fora da lista de análise Defender; não implica risco baixo."
     report["antibodies"] = antibodies.inspect(p)
@@ -154,6 +155,7 @@ def _apply_blocked(report, path, ps_fn):
     blocked = blocked_report(path, ps_fn)
     if blocked:
         report["verdict"], report["defender"], report["note"] = blocked["verdict"], blocked["defender"], blocked["note"]
+        report["detection_ids"] = blocked.get("detection_ids", [])
         report["alerts"] = download_alerts(report, True)
 
 
