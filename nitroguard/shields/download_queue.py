@@ -34,7 +34,7 @@ def static_review(path):
             "alerts":antibodies.to_alerts(findings,p.name)}
 
 def alert_key(a):
-    return a.code.removeprefix("ab_")
+    return a.code.removeprefix("ab_")+"|"+a.level
 
 class QueuedWatcher:
     def __init__(self, folder, db_path, *, analyzer=analyze_download,
@@ -120,7 +120,6 @@ class QueuedWatcher:
             if verdict!="threat_detected":
                 verdict="inconclusive"
         if phase=="deep":
-            alerts=[a for a in alerts if alert_key(a) not in codes or a.level=="critical"]
             # A critical static rule can also be emitted by the deep inspector.
             # Preserve a distinct native detection; drop exact duplicate heuristic codes.
             alerts=[a for a in alerts if alert_key(a) not in codes or a.code=="download_threat"]
@@ -145,6 +144,9 @@ class QueuedWatcher:
         self.current=current
         self.coverage_incomplete=partial
         names=set(current)
+        if len(self.stability)>self.limit*2:
+            self.stability.clear()
+            self.coverage_incomplete=True
         # Do not infer deletion from an incomplete snapshot.
         if not partial:
             self.stability={k:v for k,v in self.stability.items() if k in names}
@@ -182,14 +184,14 @@ class QueuedWatcher:
         for phase in ("fast","deep"):
             if phase in self.running:
                 continue
-            row=self.db.execute("SELECT * FROM jobs WHERE phase=? ORDER BY rowid LIMIT 1",(phase,)).fetchone()
-            if row:
+            for row in self.db.execute("SELECT * FROM jobs WHERE phase=? ORDER BY rowid",(phase,)):
                 rel=row["rel"]
-                # A current partial or changing file is not ready for either stage.
+                # Skip changing files, not the rest of the queue.
                 if rel in current and (is_partial(rel,names) or current[rel]!=(row["size"],row["mtime"])):
                     self.coverage_incomplete=True
                     continue
                 self._submit(row,phase)
+                break
 
     def pending_reports(self):
         for row in self.db.execute("SELECT seq,payload FROM outbox ORDER BY seq").fetchall():
