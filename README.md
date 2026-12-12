@@ -1,39 +1,50 @@
-# NitroGameGuard — alpha 0.1
+# NitroGameGuard
 
-Complemento experimental do Microsoft Defender para Windows 11. Python 3.11+; sem dependências Python externas, sem telemetria remota. Não é antivírus, sandbox, bloqueador em tempo real ou garantia contra roubo de contas.
+**Segurança que não pesa.**
 
-## Uso (PowerShell, na pasta do projeto)
+Projeto experimental de engenharia de segurança defensiva (Blue Team) para Windows, voltado a gamers, estudantes e programadores. Desenvolvido sob direção do mantenedor, com apoio de ChatGPT e Claude. O objetivo é complementar o Microsoft Defender, não substituí-lo.
 
-- `python -m nitroguard inspect "C:\Users\Demo\Downloads\arquivo.exe"` — hash SHA-256 e extensão suspeita. Não executa o arquivo; resultado sempre inconclusivo.
-- `python -m nitroguard scan "C:\Users\Demo\Downloads\arquivo.exe"` — solicita análise personalizada ao Defender, que pode remediar conforme sua política. Confira Histórico de proteção. Pode exigir elevação apenas para a operação do Defender. Não execute o Guard inteiro como administrador.
-- `python -m nitroguard monitor --cycles 4` — leitura de eventos Sysmon 1, 3, 10, se instalados e configurados pelo usuário; alertas de execução em Downloads/Temp e acesso de leitura a LSASS. Não detecta roubo de cookies, nem lê credenciais.
-- `python -m nitroguard monitor --game-mode --cycles 4 --ioc-file indicators.txt` — coleta limitada, a cada 60 s; arquivo opcional com um IP conhecido por linha. Sem indicadores não gera alertas de IP; não bloqueia tráfego.
-- `python -m nitroguard hold "C:\Users\Demo\Downloads\arquivo.exe" --confirm` — move manualmente para pasta local, sem executar, somente Downloads padrão e mesmo volume. **Não é quarentena segura**; use o Histórico de proteção do Defender para quarentena de malware. Não use com arquivos reais suspeitos até revisão de segurança. Metadados locais preservam origem; recuperação manual somente após avaliação por Defender, sem sobrescrever arquivos.
-- `python -m nitroguard lab` — dados fictícios, sem iniciar processos ou abrir conexões.
-- `python -m unittest discover -s tests -v` — testes unitários.
+## O que o projeto faz
 
-### Interface gráfica e notificações
+- Observa downloads e identifica sinais de risco em arquivos e instaladores.
+- Solicita análises e remediação pelo Microsoft Defender, sem prometer desinfecção universal.
+- Compara mudanças no sistema antes e depois de instalações autorizadas.
+- Registra alertas locais e fornece orientação de resposta a incidentes.
+- Pesquisa proteção de contas, isolamento de aplicações e recuperação de arquivos, com limites documentados.
 
-- **Dois cliques em `INICIAR.cmd`** (ou `python -m nitroguard gui`) abre a janela: verificar proteções, vigiar a pasta de downloads, "Antes de instalar" / "Depois de instalar", lista de alertas (marcar como visto, resolvido, falso positivo) e botão de Emergência. Sem dependências além do Python oficial com Tcl/Tk.
-- **Notificações na área de trabalho** (Windows) para `health`, `watch-downloads`, `diff` e na janela: INFO só no histórico; ATENÇÃO limitada a 5 por hora e agrupada; ALTO espera o jogo em tela cheia terminar; CRÍTICO e SEM PROTEÇÃO aparecem na hora e repetem (5 min, depois a cada 30 min) até serem marcados como vistos. A notificação mostra só o título e o que fazer, nunca caminhos completos. Use `--no-notify` para desligar.
+**Não é uma ferramenta de invasão, exploração de sistemas de terceiros, coleta de credenciais ou execução de malware.** Use somente em equipamentos próprios ou em ambientes com autorização explícita.
 
-![Interface alpha](docs/gui-alpha.png)
+## Estado do desenvolvimento — 12/12/2026
 
-### Fluxo recomendado (MVP, sem administrador)
+Alpha experimental. Esta branch de integração reúne o código dos módulos antes separados. Ainda não é uma versão distribuível na main. Não instalar como antivírus definitivo nem desativar proteções do Windows.
 
-1. `python -m nitroguard health` — **Security Health**: estado do Defender (modo ativo/passivo, tempo real, proteção contra adulteração, idade das assinaturas), firewall, proteção contra ransomware e Smart App Control. Somente leitura.
-2. `python -m nitroguard watch-downloads "C:\Users\Demo\Downloads"` — **Download Shield**: vigia a pasta (por exemplo a do Hydra), espera cada download terminar (ignora `.aria2`, `.part`, `.crdownload`), confere hash, origem (Mark of the Web) e assinatura, e pede verificação ao Defender **um arquivo por vez**. Use `--interval`, `--cycles`, `--no-defender` e `--scan-existing` conforme necessário.
-3. Antes de instalar um jogo: `python -m nitroguard snapshot before`. Depois da instalação: `python -m nitroguard snapshot after` e `python -m nitroguard diff` — **Install Diff**: mostra exclusão nova no Defender, proteção desligada, programa novo na inicialização, tarefa agendada ou serviço novo e executáveis novos em AppData/Temp.
-4. `python -m nitroguard alerts` — alertas pendentes; `python -m nitroguard alerts --mark ID seen|resolved|false_positive`.
+| Módulo | Estado |
+|---|---|
+| Download Shield e Install Diff | Testados em VM Windows descartável; [#25](https://github.com/josemauricio212/Nitrogameguard/pull/25) |
+| Antibodies (heurísticas estáticas) | Código e testes sintéticos; [#19](https://github.com/josemauricio212/Nitrogameguard/pull/19) |
+| FileRepair | Inspeção e planejamento, não reescrita de executáveis; [#20](https://github.com/josemauricio212/Nitrogameguard/pull/20) |
+| Dashboard 2.0 | CI aprovado, inspeção visual da revisão pendente; [#22](https://github.com/josemauricio212/Nitrogameguard/pull/22) |
+| Remediation e Identity | CI aprovado; validação nativa e eficácia contra roubo de contas pendentes; [#23](https://github.com/josemauricio212/Nitrogameguard/pull/23) |
+| Adaptive Shield | Protótipo de autorizações internas, não isolamento real de terceiros; CI aprovado; [#24](https://github.com/josemauricio212/Nitrogameguard/pull/24) |
+| Parallel Defense | Fila experimental opcional; CI aprovado, comparação VM realizada; duplicação Q1 e ruído Q2 pendentes; [#26](https://github.com/josemauricio212/Nitrogameguard/pull/26) |
+| Recuperação, agente e instalador | Alpha; revisão e correções de segurança pendentes; [#15](https://github.com/josemauricio212/Nitrogameguard/pull/15), [#18](https://github.com/josemauricio212/Nitrogameguard/pull/18) |
 
-Resultados possíveis da verificação: `threat_detected`, `no_detection` (só quando o Defender está ativo, em tempo real e atualizado), `inconclusive` e `low_risk_type_not_scanned`. **Nunca "seguro".** Alertas são gravados em `%LOCALAPPDATA%\NitroGameGuard\alerts.db` antes de aparecerem na tela, com níveis CRITICO, ALTO, ATENCAO, INFO e SEM PROTECAO. O GameGuard **avisa**; não bloqueia, não apaga e não altera configurações do Windows.
+### Evidência de laboratório
 
-## Limites e segurança
+Na [execução 49033524739](https://github.com/josemauricio212/Nitrogameguard/actions/runs/49033524739), o monitor anterior corrigido registrou oito arquivos concluídos, ignorou um download incompleto e identificou três alterações simuladas de instalação. RAM média do vigia: 21,1 MB; CPU média: 0,2% de um núcleo. Ambiente: Windows Server 2025 descartável, 4 núcleos, 16 GB. Arquivos inertes e EICAR oficial. Não representa eficácia contra malware real, consumo do programa completo ou validação no notebook do usuário.
 
-Não instala Sysmon automaticamente, não muda firewall/Defender e não coleta linhas de comando, tokens, senhas, cookies ou conteúdo de processos. Alertas são hipóteses; eventos ausentes, permissões insuficientes, truncamento e perda entre amostras podem causar falsos negativos. Sem serviço residente, GUI, reputação online, proteção antitamper ou bloqueio de execução. Operações sobre arquivos podem sofrer corrida TOCTOU; não tratar staging como barreira de segurança. Consumo real no Nitro 8 GB ainda não medido. Não usar com malware real.
+A fila passou no [CI 49034074794](https://github.com/josemauricio212/Nitrogameguard/actions/runs/49034074794) e foi comparada na [VM 49034495213](https://github.com/josemauricio212/Nitrogameguard/actions/runs/49034495213): 137s contra 175s no cenário, RAM média 20,9 MB contra 20,4 MB. Recuperou dois downloads perdidos pelo monitor anterior; ainda duplicou um alerta crítico. Ver [relatório de integração](docs/integration-alpha.md).
 
-Fontes: [Sysmon](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon), [Start-MpScan](https://learn.microsoft.com/powershell/module/defender/start-mpscan). Protocolo: [AGENTS.md](AGENTS.md).
+## Tecnologias
 
-## Estrutura do código
+Python, PowerShell, SQLite, Tkinter, Microsoft Defender, Sysmon, SHA-256, HMAC-SHA-256 e GitHub Actions. Chaves próprias do protótipo Adaptive Shield são efêmeras em memória, não chaves de terceiros nem protegidas por TPM nesta versão.
 
-O pacote se chama `nitroguard` (`python -m nitroguard ...`). `python -m guard ...` continua funcionando como atalho. Visão geral em `docs/ARCHITECTURE.md`; formatos compartilhados em `contracts/`.
+## Segurança e ética
+
+- Testes somente com amostras inofensivas, mocks e EICAR em laboratório autorizado e isolado.
+- Nenhuma coleta de senhas, cookies, tokens ou dados pessoais.
+- Nenhuma desativação de proteções nativas ou criação automática de exclusões.
+- Nenhuma garantia de segurança baseada na ausência de detecção.
+- Alterações via pull request, revisão independente e aprovação humana.
+
+Leia [SECURITY.md](SECURITY.md), [AGENTS.md](AGENTS.md) e [.ai/HANDOFF.md](.ai/HANDOFF.md). Vulnerabilidades devem ser reportadas de forma responsável, sem incluir segredos ou amostras perigosas.
