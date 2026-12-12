@@ -136,13 +136,15 @@ class Notifier:
                             "Abra o Nitro GameGuard para ver os detalhes.", ATTENTION)
                 actions.append(("summary", len(minor)))
             self.deferred = []
-        if self.store is not None and not busy:
+        if self.store is not None:
             now = self.clock()
             for alert_id, payload, _ in self.store.pending(minimum=HIGH):
                 sent_at, count = self.last_sent.get(alert_id, (None, 0))
                 if sent_at is None:
                     continue  # never shown by this notifier instance (e.g. older session)
                 level = payload["level"]
+                if busy and level not in {CRITICAL, UNAVAILABLE}:
+                    continue
                 if level in {CRITICAL, UNAVAILABLE}:
                     wait = ESCALATE_FIRST if count <= 1 else ESCALATE_EVERY
                 elif count <= 1:
