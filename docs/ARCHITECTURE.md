@@ -42,3 +42,7 @@ Um bug crítico pode ser corrigido por qualquer um dos dois; o responsável pela
 - `tests/hardware/`: roteiro manual para o Acer.
 
 Elas só serão criadas quando houver código para colocar nelas.
+
+## GUARD-INTEGRATED-02 (proposed increment)
+
+`store/` extends the existing SQLite store without a schema migration. `service/agent.py` is a bounded foreground process; it records alerts before notifying, observes Sysmon, Windows health and redacted persistence snapshots, optionally document metadata. Start with `py -3 -m nitroguard.service.agent --cycles 12` or add `--game-mode` to defer noncritical notifications only. No native service, automatic startup or process blocking. `installer/` contains unsigned source build/install; `tests/hardware/README.md` describes pending tests. `python -m nitroguard.readiness` is the port of PR #13. No hardware claims.

@@ -24,6 +24,19 @@
         "Testes unitários e validação Windows",
         "Aprovação humana antes de merge"
       ]
+    },
+    {
+      "id": "GUARD-INTEGRATED-02",
+      "title": "Complete structural alpha modules and port readiness",
+      "status": "review",
+      "owner": "chatgpt",
+      "acceptance": [
+        "Independent review",
+        "CI tests",
+        "Hardware validation",
+        "No policy weakening",
+        "Human approval"
+      ]
     }
   ]
 }

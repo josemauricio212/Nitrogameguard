@@ -15,10 +15,10 @@ def analyze(events, indicators):
     return alerts
 
 def watch(indicators, game_mode=False, cycles=1):
-    interval = 60 if game_mode else 15
+    interval = 15  # Game mode must not reduce event coverage.
     seen = set()
     for n in range(cycles):
-        result = read_events(seconds=interval + 30, limit=100 if game_mode else 300)
+        result = read_events(seconds=interval + 30, limit=300)
         if result["status"] != "ok":
             yield result
             return
