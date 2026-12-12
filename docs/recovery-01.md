@@ -1,0 +1,5 @@
+# GUARD-RECOVERY-01
+Preflight: python -m guard preflight "C:\Test\setup.exe". Read-only posture plus existing scan request; Defender may remediate. Never executes or authorizes a file. No native policy deployment.
+Backup: python -m guard backup-copy "C:\Test\note.txt" "E:\Backup\note-01.txt" --confirm
+Restore: python -m guard restore-copy "E:\Backup\note-01.txt" "C:\Test\restored.txt" --sha256 HASH --confirm
+Use only selected ordinary document files, one at a time, 64 MiB maximum. Destination parent must exist; never overwrite. Keep hashes in a trusted separate record and disconnect backups after use. No encryption, no malware validation, no automated backup or access-control guarantee. On failure after creation, partial output can remain: do not use it; inspect manually. Directory/path races remain; use only trusted folders and non-elevated account. Verify backup and restore on a disposable environment before trusting it with real files. Crypto Vault deferred pending reviewed dependency and recovery design. No protection policies changed.

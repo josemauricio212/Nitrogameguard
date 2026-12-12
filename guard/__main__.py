@@ -75,8 +75,27 @@ def main():
     p.add_argument("paths", nargs="+")
     p = sub.add_parser("integrity-check", help="Compare with trusted baseline")
     p.add_argument("manifest")
+    p = sub.add_parser("preflight", help="Manual pre-execution review; never runs files")
+    p.add_argument("path")
+    for name in ("backup-copy","restore-copy"):
+        p = sub.add_parser(name)
+        p.add_argument("source")
+        p.add_argument("destination")
+        p.add_argument("--confirm",action="store_true")
+        if name == "restore-copy":
+            p.add_argument("--sha256",required=True,help="Hash from a trusted separate backup record")
     args = parser.parse_args()
     try:
+        if args.command in {"backup-copy","restore-copy"}:
+            from .recovery import copy_verified
+            r=copy_verified(args.source,args.destination,getattr(args,"sha256",None),args.confirm)
+            print(json.dumps(r,ensure_ascii=True))
+            return 0
+        if args.command == "preflight":
+            from .preflight import preflight
+            r=preflight(args.path)
+            print(json.dumps(r,ensure_ascii=True))
+            return 1 if r["review"]=="do_not_execute" else 0
         if args.command in {"execution","personal","emergency","integrity-baseline","integrity-check"}:
             from .prevention import execution, personal, emergency
             from .integrity import baseline, compare, load_manifest

@@ -1,0 +1,1 @@
+Announced on PR #8 before implementation. ChatGPT: preflight and document recovery only on chatgpt/guard-recovery-01. Claude: audit this branch, continue separate GUI/toast work if authorized. No production deployment.
