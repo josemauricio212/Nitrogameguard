@@ -133,7 +133,7 @@ def main():
                     reports=watch_downloads(args.folder,**options)
                 for r in reports:
                     extra={"arquivo": r["file"], "veredito": r["verdict"]}
-                    for k in ("stage","job_id","analysis_failed","observation_changed","pending"):
+                    for k in ("stage","job_id","analysis_failed","observation_changed","native_detection_repeated","pending"):
                         if k in r:
                             extra[k]=r[k]
                     _emit(r["alerts"],store,args.json,extra,notifier)
