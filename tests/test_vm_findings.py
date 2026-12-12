@@ -82,8 +82,25 @@ class ThreatNotReanalyzedTests(unittest.TestCase):
             w.poll()                      # baseline: empty folder
             f.write_bytes(b"x" * 10)      # download finished after the watcher started
             results = [r for _ in range(8) for r in w.poll()]
+            os.utime(f, ns=(2, 2))        # still being touched later on
+            results += [r for _ in range(8) for r in w.poll()]
             self.assertEqual(len(calls), 1)
             self.assertEqual(len(results), 1)
+
+    def test_threat_forgotten_after_file_is_gone(self):
+        from nitroguard.shields.downloads import DownloadWatcher
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "jogo.zip"
+            calls = []
+            w = DownloadWatcher(d, analyzer=lambda p: calls.append(p) or {"verdict": "threat_detected", "alerts": []})
+            w.poll()
+            f.write_bytes(b"x")
+            [w.poll() for _ in range(4)]
+            f.unlink()
+            w.poll()
+            f.write_bytes(b"novo download")   # same name downloaded again later
+            [w.poll() for _ in range(4)]
+            self.assertEqual(len(calls), 2)
 
 
 if __name__ == "__main__":

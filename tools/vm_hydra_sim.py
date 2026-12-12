@@ -33,6 +33,11 @@ log("Perfil do usuário simulado: Acer Nitro V15 (i5-13420H, 8 GB). A VM não é
 # ---------------------------------------------------------------- vigia
 watcher = subprocess.Popen(base + ["watch-downloads", str(dl), "--interval", "2", "--cycles", "150"],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env)
+chunks_out = []
+def reader():  # lê a saída continuamente: senão o cano do Windows enche e o vigia trava
+    for line in watcher.stdout:
+        chunks_out.append(line)
+threading.Thread(target=reader, daemon=True).start()
 samples = []
 def sample():
     while watcher.poll() is None:
@@ -118,7 +123,8 @@ while time.time() < deadline:
 log(f"[{t()}] fila do vigia terminada")
 time.sleep(6)
 watcher.terminate()
-out, _ = watcher.communicate(timeout=60)
+watcher.wait(timeout=60); time.sleep(1)
+out = "".join(chunks_out)
 
 # ---------------------------------------------------------------- resultado do vigia por arquivo
 dec, i, reports = json.JSONDecoder(), 0, []

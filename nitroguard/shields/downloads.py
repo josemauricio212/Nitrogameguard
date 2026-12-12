@@ -216,6 +216,7 @@ class DownloadWatcher:
         self.seq = 0
         files, self.coverage_incomplete = scan_tree(self.folder, self.limit)
         self.done = {} if scan_existing else dict(files)
+        self.threats = set()  # files already reported as threats (not re-analyzed while present)
 
     def poll(self):
         current, incomplete = scan_tree(self.folder, self.limit)
@@ -224,6 +225,7 @@ class DownloadWatcher:
         if not incomplete:  # entries missing from an incomplete snapshot are not assumed deleted
             self.state = {k: v for k, v in self.state.items() if k in names}
             self.done = {k: v for k, v in self.done.items() if k in names}
+            self.threats &= names
         if len(self.state) + len(current) > 2 * self.limit or len(self.done) + len(current) > 2 * self.limit:
             # K4: re-baseline instead of forgetting everything, so files already present are
             # not re-analyzed one by one for hours.
@@ -242,6 +244,10 @@ class DownloadWatcher:
                 self.seq += 1
                 count, first = 1, self.seq
             self.state[rel] = (sig, count, first)
+            if rel in self.threats:
+                # Already reported as a threat: its metadata may keep changing while the
+                # Defender blocks or remediates it. Report once; the alert stays pending.
+                continue
             if count >= self.stable_polls and self.done.get(rel) != sig:
                 ready.append((first, rel, sig))
         if not ready:
@@ -257,11 +263,8 @@ class DownloadWatcher:
         if changed and result.get("verdict") == "threat_detected":
             # The Defender usually blocks or removes a detected file; that is not a reason to
             # analyze it again and raise a duplicate critical alert (seen in VM-HYDRA-01).
-            try:
-                st = os.stat(path)
-                self.done[rel] = (st.st_size, st.st_mtime_ns)
-            except OSError:
-                self.done[rel] = sig
+            self.done[rel] = sig
+            self.threats.add(rel)
         elif changed:  # post-inspection recheck (from PR #6): result is void, analyze again later
             if result.get("verdict") != "threat_detected":
                 result["verdict"] = "inconclusive"
@@ -270,6 +273,8 @@ class DownloadWatcher:
             self.state.pop(rel, None)
         else:
             self.done[rel] = sig
+            if result.get("verdict") == "threat_detected":
+                self.threats.add(rel)
         result.setdefault("file", rel)
         result["completion"] = "apparently_stable_not_confirmed"
         return [result]
